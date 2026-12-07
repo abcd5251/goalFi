@@ -3,8 +3,8 @@
 Scope: `solana/programs/goalfi_vault/src/{lib.rs,math.rs}` on branch `hackathon/risk-engine-live`.
 Method: manual line-by-line review plus unit and property tests. This is a hackathon-grade
 internal review by one reviewer, NOT an audit. No fuzzing against a live validator, no formal
-verification, no review of the Codama client or keeper. The program was not redeployed; the fix
-below is in source only and takes effect on the next deploy.
+verification, no review of the Codama client or keeper. The fix below is in source; check
+the `.so` timestamp against `lib.rs`/`math.rs` before assuming a given localnet runs it.
 
 Line numbers refer to the source after the fix.
 
@@ -54,9 +54,10 @@ Result: `18 passed; 0 failed` in `math.rs` (9 existing + 9 new), `cargo check` c
 `deposit_rounds_in_favour_of_vault`, `inflation_attack_is_blocked_by_dust_guard`.
 Property tests use a deterministic xorshift PRNG with fixed seeds (300 to 2,000 iterations each); they are random-sample tests, not exhaustive proofs.
 
-Not covered: there are no Rust integration tests of the instructions themselves (account validation, CPI, state transitions); those were reviewed by reading only. `.so` was not rebuilt and the running localnet program does not contain fix #1.
+Not covered: there are no Rust integration tests of the instructions themselves (account validation, CPI, state transitions); those were reviewed by reading only.
+`target/deploy/goalfi_vault.so` was rebuilt after the last `lib.rs` change (file timestamps), but `demo.ts` has not been re-run against it for this report.
 
-Frontend: `goalfi-frontend/src/solana/risk.test.ts` (31 tests) mirrors the `math.rs` vectors in TypeScript. It was not re-run for this report.
+Frontend: `goalfi-frontend/src/solana/risk.test.ts` mirrors the `math.rs` vectors in TypeScript. Current run: `bunx vitest run src/solana src/test/solanaRiskSettlement.test.ts` gives 40 passed (2 files).
 
 ## Frontend mirror discrepancies (`goalfi-frontend/src/solana/risk.ts`, read only)
 - Formulas for alpha, lambda, red line, exit fee, reserve cap, waterfall, combined odds, parlay slices and `checkRisk` match `math.rs`.

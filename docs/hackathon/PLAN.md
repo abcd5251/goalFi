@@ -10,7 +10,7 @@ GoalFi is the only sportsbook whose risk book is public program state. Make that
 
 Why this over alternatives (pm-AMM bounty, AI picks, perps-on-matches): it builds on the one
 thing competitors (Polymarket/Kalshi order books, Monaco/SX P2P, Web2 books) cannot show —
-a provable, bounded LP loss enforced atomically with the money movement. It answers all four
+a publicly visible, bet-time-enforced risk limit (per-match red line plus a book-wide `locked <= tvl` cap) checked atomically with the money movement. It is not a hard bound on LP loss: parlay slices and the trusted oracle are caveats, see TEST_REPORT. It answers all four
 judging questions (user: LPs + bettors; working e2e; why Solana: atomic risk check per bet,
 one account per match; execution: visual).
 

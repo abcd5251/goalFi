@@ -22,9 +22,9 @@ GoalFi is a football betting pool on Solana where the house's worst-case loss on
 
 GoalFi is a football prediction market where players bet singles and parlays against a USDC house pool funded by LPs. The hard part of any house-run book is risk: what is the most the house can lose on a match, and who decides when to stop taking bets? Today that answer is private.
 
-GoalFi puts it on-chain. Each match keeps a 39-state exposure matrix (36 exact scores plus 3 tail buckets) in one Solana account. Every bet updates it and is refused if the match's worst case would pass a red line of TVL x alpha x lambda(time to kick-off). Opposite bets net out, so the pool locks less capital.
+GoalFi puts it on-chain. Each match keeps a 39-state exposure matrix (36 exact scores plus 3 tail buckets) in one Solana account. Every bet updates it and is refused if the match's worst case would pass a red line of TVL x alpha x lambda(time to kick-off). Opposite bets net out, so the pool locks less capital. Risk-increasing bets must also keep the book-wide total of per-match worst cases within TVL (`locked_after <= tvl`).
 
-For the hackathon we built Risk Engine Live on top of the existing GoalFi on Solana program: (1) a Risk Room page that renders the live matrix, red line, capital efficiency from netting, a labelled what-if settlement through the loss waterfall, and a bet tape; (2) a bet-slip risk preview that shows, before signing, how your bet moves the house's worst case and whether the program will accept it, using TypeScript math tested against the program's; (3) a labelled flow bot that places small real test-USDC bets so the book is alive; plus a deployable keeper with a rate-limited gas station.
+For the hackathon we built Risk Engine Live on top of the existing GoalFi on Solana program: (1) a Risk Room page that renders the live matrix, red line, a netting metric (vs. reserving every ticket's max payout separately; flow-bot bets included), a labelled what-if settlement through the loss waterfall, and a bet tape; (2) a bet-slip risk preview that shows, before signing, how your bet moves the house's worst case and whether the program will accept it, using a TypeScript mirror of the program's math (unit-tested; it skips the pause, status, kickoff-close and odds-age checks); (3) a labelled flow bot that places small real test-USDC bets so the book is alive; plus a deployable keeper with a rate-limited gas station.
 
 A teammate wrote the base program, keeper and app; our additions are listed separately. All volume shown is test USDC and labelled simulated flow.
 
@@ -54,23 +54,23 @@ Please read this carefully; the owner must confirm the first column before submi
 
 **Existing base (written by a teammate, git history).** The commit `8f5aa6a` "GoalFi on Solana" (author Allen Chu) and its parent `99aa85d` "add frontend structure" are the base this branch extends. Both are dated 7 Dec 2026 in git (15:43 and 13:28 +0800), which is inside the hackathon window dates we assumed, so the git date alone does not prove the base predates the hackathon. OWNER TO CONFIRM the exact start date and whether this base counts as pre-existing work. The base contains: the Anchor program (vault, LP shares, markets and price boards, singles, parlays, settlement, void, claim, 39-state matrix, red line, waterfall, exit fee), the Codama TypeScript client and SDK, the first keeper (oracle, settlement, gas station), `demo.ts`, the GoalFi frontend moved to Solana, and the Vault page with a hidden matrix heatmap. The GoalFi data API and pricing engine are a separate production system; their code is not used here.
 
-**Added on this branch (4 commits after the base, all dated 7 Dec 2026):**
+**Added on this branch (key commits after the base, all dated 7 Dec 2026; run `git log --oneline origin/main..HEAD` for the full list, which also includes later UI, program-hardening and restore commits):**
 
 | Commit | What |
 |---|---|
 | `ecfc839` | Risk Room page (`/risk`): live market rail, 6x6 + tails score grid with change animation, KPI row, red-line bar, capital efficiency, what-if settlement and waterfall, bet tape, offline and loading states; `useRiskBook` hook; TS math mirror additions (`risk.ts`); frontend audit, research and plan docs; before/after screenshots |
 | `fca80a9` | Bet-slip risk preview (`RiskPreviewPanel`, `useRiskPreview`): now/after matrices, worst case before to after, red-line gauge, verdict chip, "largest stake accepted" helper; `risk.test.ts` (350 lines); fix: away-handicap line was sent incorrectly to the program |
-| `2052835` | New program id, localnet setup re-verified (cargo test 9/9, `demo.ts` all good) |
+| `2052835` | Temporary program-id change and localnet setup check (the id change was later reverted in `6b8416c`; the program id is the original `3YGNQXeg…`) |
 | `5bb34c2` | Labelled flow bot (`flowbot.ts`, `flowbots.json`), deployable keeper (env config, `/health`, rate-limited gas station, CORS), keeper README |
 
 Still to do at time of writing (from `PLAN.md`): devnet deploy, public demo URL, Solflare and Phantom manual test.
 
 ## Why Solana
 
-- **Atomic risk and money.** The matrix update, red-line check, parlay slicing and USDC transfer are one instruction. There is no off-chain quote signer to trust.
+- **Atomic risk and money.** The matrix update, red-line check, parlay slicing and USDC transfer are one instruction. There is no off-chain signer on the risk check. Prices are not trustless: the keeper key pushes them (`update_odds`) and the staleness bound is `max_odds_age` = 1800 s (30 min) as set in `setup.ts`.
 - **One account per match.** Each match's matrix is its own account, so bets on different matches do not contend for write locks.
 - **Cheap per-bet state.** Writing 39 numbers on every bet and re-pricing every match every minute costs a fraction of a cent. That is what makes a live public risk book practical.
-- **Real-time reads.** The Risk Room reads the accounts directly and polls every few seconds, with no custom indexer.
+- **Real-time reads.** The Risk Room reads program accounts directly with no custom indexer: a websocket `programNotifications` subscription triggers a debounced full re-read (`getProgramAccounts` for Markets and Bets), and it falls back to polling every 3 s when the socket is down. Events are emitted but not consumed. Re-read cost grows with the number of accounts.
 - **Onboarding.** Wallet Standard (Phantom, Solflare) or a browser Demo Wallet with sponsored gas and a test-USDC faucet.
 
 ## Architecture
@@ -92,7 +92,7 @@ flowchart LR
   FB["Flow bot (labelled)<br/>small real test-USDC bets"]
   API["GoalFi data API<br/>fixtures, de-vigged prices, results"]
 
-  RR -- "read accounts (poll)" --> M
+  RR -- "read accounts (ws-triggered re-read, poll fallback)" --> M
   RR -- "read" --> V
   RR -- "read tape" --> B
   BS -- "preview: same math as program" --> M
@@ -122,9 +122,9 @@ Because the grid sits on-chain, the app can show you the same grid, before you s
 
 "If you want to bet on a Tuesday night football match, prediction markets often have nobody to take the other side. A traditional bookmaker will, but you cannot see how they manage risk, and they limit you if you win. If you want to be the bookmaker, as an LP, you cannot see how much of your money one match can lose.
 
-GoalFi fixes the visibility problem. For every match we keep a 39-state exposure matrix on-chain: the house's profit or loss for each exact score, plus three tail buckets. Every bet updates the matrix and is checked against a red line, pool size times a risk factor times time to kick-off, in the same instruction that moves the USDC. Opposite bets net out, so the pool locks less capital than if each bet were reserved separately. And that netting is measured from real state, live.
+GoalFi fixes the visibility problem. For every match we keep a 39-state exposure matrix on-chain: the house's profit or loss for each exact score, plus three tail buckets. Every bet updates the matrix and is checked against a red line, pool size times a risk factor times time to kick-off, in the same instruction that moves the USDC. Opposite bets net out, so the pool locks less capital than if each bet were reserved separately. The Risk Room shows a netting metric from real on-chain state, live, measured against reserving every ticket's max payout separately (a deliberately generous baseline, flow-bot bets included).
 
-For this hackathon we built what makes that visible. The Risk Room draws the live matrix, the red line, the capital freed by netting, and a bet tape. Click any score for a labelled what-if through the loss waterfall: LP first loss, then reserve, then everyone pro rata. In the bet slip, before you sign, you see how your bet moves the house's worst case, and whether the program will accept it. If not, it tells you the largest stake that would pass. A labelled flow bot places small real test-USDC bets so the book is alive.
+For this hackathon we built what makes that visible. The Risk Room draws the live matrix, the red line, the netting metric, and a bet tape. Click any score for a labelled what-if through the loss waterfall: LP first loss, then reserve, then everyone pro rata. In the bet slip, before you sign, you see how your bet moves the house's worst case, and whether the program will accept it. If not, it tells you the largest stake that would pass. A labelled flow bot places small real test-USDC bets so the book is alive.
 
 This works on Solana because the risk check and the transfer are one cheap atomic instruction, and each match is its own account so books run in parallel. GoalFi is the sportsbook whose risk book you can watch, check and trust."
 
@@ -132,11 +132,11 @@ This works on Solana because the risk check and the transfer are one cheap atomi
 
 **1. Is this a real product or a demo?** Honest answer: a working end-to-end prototype on test USDC. The program, keeper, app and risk engine work end to end on localnet; the devnet deployment and public URL are pending (TBD). We have no users and no volume, and the flow bot's bets are labelled as simulated. The "real user and problem" is the LP who cannot see per-match exposure and the bettor who lacks liquidity on small matches; we have not validated demand with real users.
 
-**2. The oracle is centralised. Why trust it?** Today, the keeper's key sets prices and results, so the oracle is a trusted party. What is bounded: the program refuses a stale price (`OddsStale`), prices come with an odds floor the bettor sets (`OddsMoved`), and the red line limits what a bad price can cost in a single match. What is not solved: a malicious or wrong oracle can still misprice within the limit or report a wrong result. The path forward is multiple oracle signers, a dispute window on settlement, and result data from more than one provider. We do not claim that today.
+**2. The oracle is centralised. Why trust it?** Today, the keeper's key sets prices and results, so the oracle is a trusted party. What is bounded: the program refuses a stale price (`OddsStale`), prices come with an odds floor the bettor sets (`OddsMoved`), and the red line limits what a bad price can cost in a single match. The staleness window is `max_odds_age` = 1800 s (`setup.ts`). What is not solved: the same key also posts final scores and can move `kickoff`, so a malicious or compromised oracle can settle any market with any score and drain up to about TVL across matches (TEST_REPORT finding 3). The red line does not bound that. The path forward is multiple oracle signers, a dispute window on settlement, and result data from more than one provider. We do not claim that today.
 
 **3. Why not an order book?** Order books need a counterparty for every bet. On small football matches liquidity is thin, so many bets would not fill. A pool gives instant fill at a quoted price; the cost is that someone (LPs) holds the risk. Our answer to that cost is the exposure matrix and red line: bounded, visible risk. We are not claiming a pool is better in every case, only for long-tail matches.
 
-**4. What stops LPs from losing everything?** No single match can lose more than its red line (TVL x alpha x lambda), and a parlay payout is capped at min(5% TVL, 50k USDC). Losses go through a waterfall: first-loss band (3% of equity), then the platform reserve, then LPs pro rata. This bounds a single match, not the whole book: many matches losing at once is possible, and the sum of per-match red lines can exceed pool equity. LPs can still lose money. The Risk Room shows the sum of worst cases (Open liability) against TVL for this reason. We have not run a full portfolio stress simulation.
+**4. What stops LPs from losing everything?** The program refuses any risk-increasing bet that would push one match's worst case past its red line (TVL x alpha x lambda) or the book-wide total of worst cases past TVL (`locked_after <= tvl`, where `tvl` = LP equity + reserve), and a parlay payout is capped at min(5% TVL, 50k USDC). Caveats: parlay liability is booked as slices in each leg's match and released when that match settles while the parlay is still open, so outstanding parlay liability can exceed TVL (TEST_REPORT finding 2); and a wrong oracle score can settle against the pool (finding 3). So this is a bounded-at-bet-time check, not a guarantee. Losses go through a waterfall: first-loss band (3% of equity), then the platform reserve, then LPs pro rata. The waterfall runs per settlement event, so the first-loss band and reserve cap restart on each event; it protects against single large losses, not cumulative drawdown. LPs can still lose money. The Risk Room shows the sum of worst cases (Open liability) against TVL. We have not run a full portfolio stress simulation.
 
 **5. Is it legal? Regulatory?** Not solved. Real-money sports betting is licensed and restricted in most jurisdictions. This prototype uses test USDC on a test network and is not offered to the public as a betting service. Any production launch would need licensing and geo-restrictions or a partnership with a licensed operator. We have not taken legal advice.
 
@@ -146,11 +146,11 @@ This works on Solana because the risk check and the transfer are one cheap atomi
 
 **8. How are parlays handled? What about correlation?** Parlay legs must be on different matches (the program returns `SameMatch` otherwise), so we avoid correlation within a single match by construction. The liability of a parlay is spread across its legs' matrices with fixed weights, and every leg's red line is checked in the same transaction. This is an allocation rule, not a correlation model: correlation across different matches (for example two league games affected by the same event) is not modelled.
 
-**9. Is the preview exactly what the program does?** The preview uses a TypeScript mirror of the program's integer math. It is covered by tests (`risk.test.ts`, `solanaRiskSettlement.test.ts`) and the e2e `demo.ts` checks the mirror against the program. The state can still change between preview and signing (someone else's bet lands), so the preview is a prediction about the current state. The slip also sets a minimum-odds guard.
+**9. Is the preview exactly what the program does?** The preview uses a TypeScript mirror of the program's integer math. It is covered by unit tests (`risk.test.ts`, `solanaRiskSettlement.test.ts`). `demo.ts` only checks that the TS max-loss of the stored matrix equals the program's stored `max_loss`; the preview-versus-program prediction was verified by four manual spot-checks (E2E_LOCALNET). The preview does not model `paused`, market status, the 60 s pre-kickoff close or the odds-age check, so it can show green and the program can still refuse (for example `OddsStale` or `MarketClosed`). The state can still change between preview and signing (someone else's bet lands), so the preview is a prediction about the current state. The slip also sets a minimum-odds guard.
 
 **10. Is the Risk Room data real or mocked?** The matrices, TVL, red lines, reserve and bets come from on-chain accounts. The match names come from the GoalFi data API. Two things are labelled: the what-if settlement is a simulation over real state; bets from the flow bot are labelled "Simulated flow" and use test USDC. Screenshots in `docs/hackathon/screenshots/after/` are from localnet.
 
-**11. Why is the bot there? Isn't that faking volume?** The bot exists so a judge opening the app sees a live book instead of an empty one. It is labelled in the UI and in `flowbots.json`, places small bets with test USDC, is capped per bot per day, and we do not quote its bets as users or volume anywhere.
+**11. Why is the bot there? Isn't that faking volume?** The bot exists so a judge opening the app sees a live book instead of an empty one. It is labelled in the UI and in `flowbots.json`, places small bets with test USDC, is capped per bot per day, and we do not quote its bets as users or volume anywhere. Disclosure: the bot is configured (`FLOW_NET_PCT`, default 50) to pick risk-reducing bets about half the time (`flowbot.ts`), so the netting metric shown live partly reflects the bot's behaviour.
 
 **12. What would you build next?** Multi-signer oracle with dispute window, portfolio-level exposure cap, a historical risk and NAV chart, mainnet-grade audit, and real-money readiness only with a licensed partner.
 
@@ -158,12 +158,12 @@ This works on Solana because the risk check and the transfer are one cheap atomi
 
 - Devnet deploy and public URL not done at time of writing. Screenshots are localnet.
 - Test USDC only. No real-money path and no legal clearance.
-- Single trusted oracle key (prices and results). No dispute mechanism.
-- Per-match red lines are enforced; a book-wide cap across all matches is not. Sum of worst cases can exceed LP equity.
+- Single trusted oracle key (prices, kickoff, results; `max_odds_age` = 1800 s). No dispute mechanism.
+- Per-match red lines and a book-wide `locked <= tvl` cap are enforced at bet time. Caveats: parlay liability is sliced per leg and released as each leg's match settles, and `tvl` includes the reserve. The oracle can post any score, so the cap does not bound oracle abuse.
 - Parlays: different matches only; no cross-match correlation model.
 - Tail buckets are conservative approximations.
 - The what-if panel is a simulation, and previews can go stale between preview and signing.
-- Risk Room refreshes by polling (a few seconds), not true streaming.
+- Risk Room updates are a websocket trigger plus a full account re-read (3 s polling fallback), not event streaming and not an indexer; events are not consumed.
 - No external audit of the program. Not tested at scale; no benchmarks claimed.
 - Wallet support: Demo Wallet tested; Phantom and Solflare via Wallet Standard but manually unverified on this branch.
 - Frontend audit findings (two betting entry points, no deep link for match detail, lint warnings) are not all closed; see `AUDIT_FRONTEND.md`.
