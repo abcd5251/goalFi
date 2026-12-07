@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import { useAppStore } from "@/store/useAppStore";
 import { formatBaseUnitsTruncated, formatScaledOdds, type ScaledOdds } from "@/lib/odds";
 import {
@@ -259,7 +259,10 @@ export const BetSubmitted = ({
   onViewMatch,
   matchStatus,
   status,
+  confirmation,
 }: {
+  /** On-chain confirmation (tx link, Risk Room link), shown under the summary of a fresh ticket. */
+  confirmation?: ReactNode;
   ticketId?: string | null;
   /** The ticket's own status off `/profile/bets`; settled tickets stop reading "Bet Placed". */
   status?: string | null;
@@ -335,6 +338,7 @@ export const BetSubmitted = ({
         </div>
       </div>
 
+      {confirmation}
       <ShareButton onShare={onShare} />
     </div>
   </Shell>
@@ -448,7 +452,10 @@ export const ParlaySubmitted = ({
   onShare,
   onNextBet,
   onViewMatch,
+  confirmation,
 }: {
+  /** On-chain confirmation (tx link, Risk Room link), shown under the summary of a fresh ticket. */
+  confirmation?: ReactNode;
   ticketId?: string | null;
   legs: ParlayLegView[];
   combinedOdds: ScaledOdds;
@@ -589,6 +596,7 @@ export const ParlaySubmitted = ({
             <div className="flex w-full flex-col items-center gap-2">
               <StatusPill label="Bet Status" value={betStatus.label} tone={betStatus.tone} />
               {summaryCard}
+              {confirmation}
             </div>
             <div className="flex w-full max-w-[330px] flex-col gap-3">
               <button
