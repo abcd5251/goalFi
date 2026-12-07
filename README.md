@@ -1,0 +1,182 @@
+# GoalFi on Solana: a football book with a real risk engine on-chain
+
+GoalFi is a football prediction market. Players back 1X2, Over/Under and Asian Handicap
+markets (singles and 2–5 leg parlays) against a USDC **House Pool**. The pool is provided by
+LPs and protected by the same risk engine that runs GoalFi's production book. This repository
+moves that engine **into a Solana program**: every bet is priced, checked against risk limits,
+booked and settled on-chain in the same instruction that moves the money.
+
+Built for the Solana *Perps and Prediction Markets* hackathon.
+
+| | |
+|---|---|
+| Program | `solana/programs/goalfi_vault` (Anchor 1.1) · id `3YGNQXegT7ALx2tnxqsPbeXmW1DfMcNvczhmPbQv7Fae` |
+| Keeper / oracle + gas station | `solana/keeper/keeper.ts` |
+| End-to-end walkthrough (doubles as an integration test) | `solana/scripts/demo.ts` |
+| App (the production GoalFi frontend, moved to Solana) | `goalfi-frontend/` |
+| Data source | the live GoalFi data API, `https://dev.goalfi.io/matches/api/v1` |
+
+---
+
+## 1. Real data, many sources
+
+The app is not a toy fixture list. Every match, price and stat comes from the **GoalFi data
+platform** through its public API. That platform aggregates:
+
+| Provider | What it feeds |
+|---|---|
+| **API-Football** (~20 endpoints) | fixtures in 14 leagues, live events every 20 s, stats every 30 s, lineups, player ratings, H2H, standings, injuries, squads, transfers |
+| **Pinnacle** | sharp reference prices, de-vigged into fair probabilities |
+| **Betfair Exchange** (via Odds-API.io) | lay prices: the "lay shield" caps every quote at the exchange price |
+| **OpenAI** | 5D model briefings, AI picks, transfer-rumour extraction, highlight selection |
+| **OpenWeather** | kick-off weather, which feeds the 5D "Context" score |
+| **Highlightly + YouTube Data API** | match highlight clips |
+| **TheSportsDB** | venue fallback |
+| **10 newsroom RSS feeds** | BBC Sport, Guardian, Sky Sports, MARCA, Evening Standard, Mirror, football.london, … |
+
+**Price pipeline:** Pinnacle de-vig → re-vig with the house edge (2.5% on 1X2, 3% on lines) →
+cap at the Betfair lay price → quantise ×1000 → **the keeper pushes the price to the match's
+on-chain price board** → `place_bet` reads the price from that board.
+
+The **Vault** tab in the app probes the live endpoints in real time and shows latency and item
+counts for each one, so judges can see that the data is live.
+
+## 2. The DeFi design: the risk engine is on-chain
+
+The House Pool is not a simple "LPs pay winners" pool. The program enforces each of the
+mechanisms below. Pure integer math lives in `math.rs` (unit-tested) and is mirrored exactly in
+TypeScript (`goalfi-frontend/src/solana/risk.ts`); the e2e test checks the two agree.
+
+**39-state exposure matrix per match.** Each `Market` account keeps the house P&L in 39 states:
+the 36 exact scores from 0-0 to 5-5, plus three tail buckets (any score with more than 5 goals,
+split by home win / away win / draw). Every bet adds `+stake` to the states where it loses and
+`−(payout−stake)` to the states where it wins. A tail bucket counts as a win if the bet wins at
+*any* score inside it, which is the house-worst case.
+`max_loss = max(0, −min(matrix))`. Opposite flow therefore nets out: in the demo, a home bet
+plus an away bet takes the worst case from **134 to 62 USDC**.
+
+**Red line.** A bet is refused on-chain (`RedLineExceeded`, error 6014) if it would push a
+match's worst case past `TVL × α(TVL) × λ(time to kick-off)`:
+- α is 20% below 2M TVL, decaying linearly to 10% at 10M, then 5% above that.
+- λ steps down from 1.0 at 24h before kick-off to 0.70 at kick-off.
+
+Bets that *reduce* risk are always accepted, so the same TVL can carry far more volume than a
+naive pool.
+
+**Parlay risk slicing.** A parlay's liability is spread across its legs' matrices:
+- loss share per leg is `wᵢ = (oᵢ−1)/Σ(oⱼ−1)`;
+- principal share per leg is `vᵢ = (1−1/oᵢ)/Σ(1−1/oⱼ)`.
+
+Each leg's red line is checked in the same transaction. The payout is capped at
+min(5% TVL, 50k USDC).
+
+**Loss waterfall** (applied on every settlement):
+1. LPs absorb a first-loss band of 3% of equity.
+2. The **Platform Reserve** covers the next slice, up to a cap that tightens as the reserve
+   runs low: >20% water level → 3% of TVL, 10–20% → 1.5%, 5–10% → 0.5%, <5% → 0.
+3. Anything beyond that is shared pro rata by LPs.
+
+40% of house profit is retained in the reserve.
+
+**Utilisation-priced instant exit.** LPs hold gUSDC shares (SPL mint, PDA authority). The
+instant-withdraw fee is 1% at 0% utilisation, rises linearly to 4% at 50% and to 15% at 100%.
+The fee stays with the remaining LPs. Capital that backs open bets cannot leave.
+
+**Settlement.** Settlement uses regular-time results only (90 minutes plus stoppage time). The
+keeper settles from the API's `regularTimeResultStatus`. It voids cancelled, abandoned,
+awarded and walk-over matches, and matches postponed or suspended for more than 24h. It then
+cranks the payouts (`claim` is permissionless and always pays the bet owner).
+
+These rules are ported from GoalFi's production risk engine and backend. Those repos were
+read for their logic; none of their code is used or modified here.
+
+## 3. Why Solana
+
+- **Risk check and money move are atomic.** On EVM, GoalFi needed an off-chain engine to sign
+  every quote. Here, the 39-state update, red-line check, parlay slicing and USDC transfer all
+  happen in one sub-second instruction for a fraction of a cent, so the book itself is the
+  source of truth.
+- **One account per match means parallel books.** Each match's matrix is its own account, so
+  bets on different matches don't contend for write locks.
+- **Cheap oracle updates.** The keeper re-prices 21 matches × up to 11 selections every cycle
+  for less than a cent.
+- **No-friction onboarding.** The Demo Wallet is a burner key kept in the browser. The keeper's
+  gas station sponsors the SOL and the faucet mints test USDC, so a judge can place a bet in
+  about 10 seconds. Phantom, Solflare and any other Wallet Standard wallet also work.
+
+## 4. What was built during the hackathon
+
+- The Anchor program: vault, LP shares, faucet, markets with price boards, singles, parlays,
+  settlement, void, claim, the full risk math, 9 unit tests and 20 typed errors.
+- A Codama-generated TypeScript client plus an SDK (`goalfi-frontend/src/solana/`) built on
+  `@solana/kit` 8.
+- A keeper that syncs the GoalFi API to on-chain price boards, settles and voids markets, cranks
+  payouts and runs the gas station.
+- The e2e walkthrough `demo.ts`. It runs on sandbox markets cloned from live prices, so real
+  fixtures are never touched.
+- The existing GoalFi frontend moved from Base/wagmi/Coinbase CDP to Solana:
+  - wallet connect with Wallet Standard plus the Demo Wallet;
+  - on-chain bet placement, bet history and portfolio;
+  - the House Pool LP panel;
+  - a new **Vault** page with health tiles, the loss waterfall, per-match red-line bars,
+    39-state heatmaps and live data-source probes.
+
+  All EVM code and packages were removed.
+
+## 5. Run it locally
+
+Prerequisites: Rust, Solana CLI ≥ 2.x, Anchor 1.1.2 and Bun.
+
+```bash
+# 1. local chain with the program preloaded
+cd solana
+anchor build
+solana-test-validator --reset --bpf-program 3YGNQXegT7ALx2tnxqsPbeXmW1DfMcNvczhmPbQv7Fae target/deploy/goalfi_vault.so
+
+# 2. (new terminal) mock USDC + vault + seed liquidity, writes goalfi-frontend/src/solana/deployment.json
+solana airdrop 100 $(solana-keygen pubkey .keys/deployer.json) -u localhost
+bun scripts/setup.ts
+
+# 3. keeper: syncs live GoalFi matches + prices on-chain, settles, pays out, gas station on :8790
+bun keeper/keeper.ts
+
+# 4. (optional) the full on-chain walkthrough / integration test
+bun scripts/demo.ts
+
+# 5. app
+cd ../goalfi-frontend && bun install && bun run dev    # http://127.0.0.1:8080
+```
+
+Keypairs go in `solana/.keys/` (gitignored): `deployer.json`, `oracle.json`, `program.json` and
+`usdc-mint-localnet.json`.
+
+In the app, open **Vault** → *Connect* → **Play instantly (Demo Wallet)** → *Get 1,000 test
+USDC* → **Match** → pick a price → *Sign & Place Bet*.
+
+### Devnet
+
+```bash
+cd solana
+solana config set -u devnet
+# fund the deployer (~7 SOL) at https://faucet.solana.com
+anchor deploy --provider.cluster devnet
+CLUSTER=devnet bun scripts/setup.ts      # rewrites deployment.json for devnet
+CLUSTER=devnet bun keeper/keeper.ts
+# app: VITE_GAS_STATION_URL=<public keeper URL> bun run dev / build
+```
+
+`CLUSTER=localnet keeper/keeper.ts settle <matchId> <home> <away>` and `void <matchId>` force a
+result during a demo.
+
+## Repository layout
+
+```
+solana/
+  programs/goalfi_vault/src/lib.rs    instructions, accounts, events, errors
+  programs/goalfi_vault/src/math.rs   39-state matrix, red line, fees, waterfall, parlay slicing (+tests)
+  keeper/keeper.ts                    oracle: API → price boards, settlement, payout crank, gas station
+  scripts/setup.ts | demo.ts | codama.ts
+goalfi-frontend/
+  src/solana/        client/ (Codama), sdk.ts, risk.ts, wallet.ts, quotes.ts, deployment.json
+  src/pages/Vault.tsx, src/components/solana/   House Pool, risk heatmaps, data-source probes
+```

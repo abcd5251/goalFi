@@ -1,0 +1,24 @@
+{
+  "name": "goalfi-solana",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "codama": "bun scripts/codama.ts",
+    "setup": "bun scripts/setup.ts",
+    "keeper": "bun keeper/keeper.ts",
+    "demo": "bun scripts/demo.ts"
+  },
+  "dependencies": {
+    "@solana/kit": "^8.6.0",
+    "@solana/kit-plugin-rpc": "^0.23.0",
+    "@solana/kit-plugin-signer": "^0.23.0",
+    "@solana-program/system": "^0.16.0",
+    "@solana-program/token": "^0.18.0"
+  },
+  "devDependencies": {
+    "codama": "^1.11.0",
+    "@codama/nodes-from-anchor": "^1.5.6",
+    "@codama/renderers-js": "^2.9.1",
+    "@types/bun": "latest"
+  }
+}

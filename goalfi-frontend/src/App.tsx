@@ -1,7 +1,5 @@
 import { Suspense, useEffect, useLayoutEffect } from "react";
-import { WagmiProvider } from "wagmi";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { CDPReactProvider } from "@coinbase/cdp-react";
 import {
   Navigate,
   createRootRoute,
@@ -23,8 +21,6 @@ import UpdateBanner from "@/components/UpdateBanner";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import SplashScreen from "@/components/SplashScreen";
 import NotFound from "@/pages/NotFound";
-import { wagmiConfig } from "@/config/wagmi";
-import { cdpConfig, cdpTheme } from "@/config/cdp";
 
 /*
  * Every tab and overlay used to be a static import instantiated on each render,
@@ -38,22 +34,22 @@ import { cdpConfig, cdpTheme } from "@/config/cdp";
 const Feed = lazyWithChunkRecovery(() => import("@/pages/Feed"), "Feed");
 const MatchPage = lazyWithChunkRecovery(() => import("@/pages/Match"), "MatchPage");
 const TradeHall = lazyWithChunkRecovery(() => import("@/pages/Trade"), "TradeHall");
-const Buzz = lazyWithChunkRecovery(() => import("@/pages/Buzz"), "Buzz");
+const VaultPage = lazyWithChunkRecovery(() => import("@/pages/Vault"), "VaultPage");
 const Profile = lazyWithChunkRecovery(() => import("@/pages/Profile"), "Profile");
-const Playground = lazyWithChunkRecovery(() => import("@/pages/Playground"), "Playground");
 
 const ComingSoonModal = lazyWithChunkRecovery(() => import("@/components/ComingSoonModal"), "ComingSoonModal");
 const RulesModal = lazyWithChunkRecovery(() => import("@/components/RulesModal"), "RulesModal");
 const DigitalKeyboardDrawer = lazyWithChunkRecovery(() => import("@/components/DigitalKeyboardDrawer"), "DigitalKeyboardDrawer");
 const ParlayStakeDrawer = lazyWithChunkRecovery(() => import("@/components/ParlayStakeDrawer"), "ParlayStakeDrawer");
 const BetConfirmationFlow = lazyWithChunkRecovery(() => import("@/components/BetConfirmationFlow"), "BetConfirmationFlow");
+const SolanaConnectModal = lazyWithChunkRecovery(() => import("@/components/auth/SolanaConnectModal"), "SolanaConnectModal");
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       // Defaults were `staleTime: 0` + `refetchOnWindowFocus: true`, so every
       // mount refetched and every app-switch or keyboard dismiss refetched
-      // *every* active query at once — including a dozen wagmi contract reads.
+      // *every* active query at once.
       staleTime: 30_000,
       gcTime: 5 * 60_000,
       refetchOnWindowFocus: false,
@@ -67,7 +63,7 @@ const queryClient = new QueryClient({
  * is still what `BottomNav` reads and writes, so these must stay in sync with
  * `BottomNav`'s own tab list.
  */
-const TAB_PATHS = ["/feed", "/match", "/trade", "/buzz", "/profile"] as const;
+const TAB_PATHS = ["/feed", "/match", "/trade", "/vault", "/profile"] as const;
 
 type TabConfig = { index: number; element: JSX.Element; title: string };
 
@@ -75,7 +71,7 @@ const TABS: TabConfig[] = [
   { index: 0, element: <Feed />, title: "Home feed unavailable" },
   { index: 1, element: <MatchPage />, title: "Matches unavailable" },
   { index: 2, element: <TradeHall />, title: "Trade Hall unavailable" },
-  { index: 3, element: <Buzz />, title: "Buzz unavailable" },
+  { index: 3, element: <VaultPage />, title: "House Pool unavailable" },
   { index: 4, element: <Profile />, title: "Profile unavailable" },
 ];
 
@@ -118,6 +114,7 @@ function MainApp({ tab }: { tab: TabConfig }) {
         <DigitalKeyboardDrawer />
         <ParlayStakeDrawer />
         <BetConfirmationFlow />
+        <SolanaConnectModal />
       </Suspense>
       <FloatingToast />
       <UpdateBanner />
@@ -131,7 +128,7 @@ function MainApp({ tab }: { tab: TabConfig }) {
  * and unmounted the whole shell: the matches list reloaded behind a skeleton, the session
  * restore re-ran its requests, the portfolio poll restarted and an open bet flow lost its
  * in-flight state. Rendering the shell from the root keeps it mounted; only the tab content
- * (and its error boundary) changes. Non-tab routes (/, /playground, 404) still use the Outlet.
+ * (and its error boundary) changes. Non-tab routes (/, 404) still use the Outlet.
  */
 function RootLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -160,13 +157,7 @@ const tabRoutes = TABS.map((tab) =>
   }),
 );
 
-const playgroundRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/playground",
-  component: Playground,
-});
-
-const routeTree = rootRoute.addChildren([indexRoute, ...tabRoutes, playgroundRoute]);
+const routeTree = rootRoute.addChildren([indexRoute, ...tabRoutes]);
 
 const router = createRouter({ routeTree, defaultNotFoundComponent: NotFound });
 
@@ -195,17 +186,14 @@ function TabUrlBridge() {
   return null;
 }
 
+// Wallet state lives in `@/solana/wallet` (Wallet Standard + Demo Wallet), so no chain provider
+// wraps the tree: React Query is the only context the app needs.
 const App = () => (
-  // Provider order matters: WagmiProvider must be outermost
-  <WagmiProvider config={wagmiConfig}>
-    <QueryClientProvider client={queryClient}>
-      <CDPReactProvider config={cdpConfig} theme={cdpTheme}>
-        <TabUrlBridge />
-        <RouterProvider router={router} />
-        <SplashScreen />
-      </CDPReactProvider>
-    </QueryClientProvider>
-  </WagmiProvider>
+  <QueryClientProvider client={queryClient}>
+    <TabUrlBridge />
+    <RouterProvider router={router} />
+    <SplashScreen />
+  </QueryClientProvider>
 );
 
 export default App;

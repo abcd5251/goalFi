@@ -1,0 +1,135 @@
+// End-to-end walkthrough (and integration test) on the configured cluster.
+// Requires `setup.ts` and one keeper cycle (`bun keeper/keeper.ts --once`) first.
+//
+//   1. a fresh bettor + LP get test USDC from the faucet
+//   2. LP deposits; bettor backs the home side, then the other side nets the book
+//   3. an oversized bet is refused on-chain by the red line (RedLineExceeded)
+//   4. a 3-leg parlay is risk-sliced across three matches
+//   5. the oracle settles; the keeper crank pays winners; NAV / reserve move accordingly
+//   6. the LP exits paying the utilisation-driven fee
+import { generateKeyPairSigner, lamports } from "@solana/kit";
+import { getTransferSolInstruction } from "@solana-program/system";
+import { loadSigner, makeClient } from "./env";
+import * as sdk from "../../goalfi-frontend/src/solana/sdk";
+import { maxLoss } from "../../goalfi-frontend/src/solana/risk";
+
+const U = 1_000_000n;
+const deployer = await loadSigner("deployer");
+const admin = makeClient(deployer);
+const rpc = admin.rpc;
+const ok = (c: boolean, msg: string) => {
+  if (!c) throw new Error("ASSERT: " + msg);
+  console.log("  ✓", msg);
+};
+
+const bettor = await generateKeyPairSigner();
+const lp = await generateKeyPairSigner();
+await admin.sendTransaction([
+  getTransferSolInstruction({ source: deployer, destination: bettor.address, amount: lamports(200_000_000n) }),
+  getTransferSolInstruction({ source: deployer, destination: lp.address, amount: lamports(200_000_000n) }),
+]);
+const B = makeClient(bettor);
+const L = makeClient(lp);
+
+console.log("\n① faucet + LP deposit");
+await B.sendTransaction([...(await sdk.faucetIxs(bettor)), ...(await sdk.faucetIxs(bettor))]);
+await L.sendTransaction(await sdk.faucetIxs(lp));
+const v0 = (await sdk.fetchVaultState(rpc))!;
+await L.sendTransaction(await sdk.depositIxs(lp, 1000n * U));
+const lpShares = await sdk.fetchTokenBalance(rpc, lp.address, await sdk.shareMintAddress());
+ok(lpShares > 0n, `LP received ${sdk.formatUsdc(lpShares)} gUSDC at NAV ${v0.nav.toFixed(4)}`);
+
+const real = (await sdk.fetchAllMarkets(rpc))
+  .filter((m) => m.data.status === 0 && m.data.matchId < sdk.SANDBOX_MATCH_ID && m.data.slots.some((s) => s.active && s.odds > 0 && s.marketType === 0))
+  .sort((a, b) => Number(a.data.kickoff - b.data.kickoff));
+ok(real.length >= 4, `${real.length} open markets priced from the GoalFi API`);
+
+// The walkthrough settles its markets with made-up scores, so it never touches a real fixture:
+// it clones four real price boards into sandbox markets (match id = SANDBOX_MATCH_ID + real id).
+const oracle = await loadSigner("oracle");
+const O = makeClient(oracle);
+const nonce = BigInt(Date.now() % 1_000_000) * 100_000_000n;
+for (const r of real.slice(0, 4)) {
+  const matchId = sdk.SANDBOX_MATCH_ID + nonce + r.data.matchId;
+  const prices = r.data.slots.filter((s) => s.active).map(({ marketType, selection, line, odds }) => ({ marketType, selection, line, odds }));
+  await O.sendTransaction([
+    await sdk.getCreateMarketInstructionAsync({ oracle, matchId, kickoff: r.data.kickoff }),
+    await sdk.getUpdateOddsInstructionAsync({ oracle, market: await sdk.marketAddress(matchId), prices, status: 0, kickoff: r.data.kickoff }),
+  ]);
+}
+const markets = (await sdk.fetchAllMarkets(rpc))
+  .filter((m) => m.data.status === 0 && m.data.matchId >= sdk.SANDBOX_MATCH_ID + nonce && m.data.matchId < sdk.SANDBOX_MATCH_ID + nonce + 100_000_000n)
+  .sort((a, b) => Number(a.data.kickoff - b.data.kickoff));
+ok(markets.length === 4, "4 sandbox markets cloned from live GoalFi prices");
+const m1 = markets[0].data;
+const odds = (m: typeof m1, sel: number) => m.slots.find((s) => s.active && s.marketType === 0 && s.selection === sel)!.odds;
+
+console.log(`\n② singles on match ${m1.matchId}: home @${odds(m1, 0) / 1000}, then away @${odds(m1, 2) / 1000}`);
+await B.sendTransaction(
+  (await sdk.placeBetIxs(bettor, { matchId: m1.matchId, marketType: 0, selectionIndex: 0, line: 0, minOdds: odds(m1, 0) }, 100n * U)).instructions,
+);
+const after1 = (await sdk.fetchMarket(rpc, m1.matchId))!;
+ok(after1.maxLoss > 0n, `home bet booked: match worst-case loss ${sdk.formatUsdc(after1.maxLoss)} USDC`);
+const awayStake = (100n * BigInt(odds(m1, 0))) / BigInt(odds(m1, 2));
+await B.sendTransaction(
+  (await sdk.placeBetIxs(bettor, { matchId: m1.matchId, marketType: 0, selectionIndex: 2, line: 0, minOdds: odds(m1, 2) }, awayStake * U)).instructions,
+);
+const after2 = (await sdk.fetchMarket(rpc, m1.matchId))!;
+ok(after2.maxLoss < after1.maxLoss, `opposite flow nets the book: worst-case ${sdk.formatUsdc(after1.maxLoss)} -> ${sdk.formatUsdc(after2.maxLoss)}`);
+ok(maxLoss(after2.matrix) === after2.maxLoss, "TS mirror of the 39-state matrix agrees with the program");
+
+console.log("\n③ red line");
+const v1 = (await sdk.fetchVaultState(rpc))!;
+const secs = Number(m1.kickoff) - Math.floor(Date.now() / 1000);
+const { redLine } = await import("../../goalfi-frontend/src/solana/risk");
+const limit = redLine(v1.tvl, secs);
+console.log(`  red line for this match = ${sdk.formatUsdc(limit)} USDC (TVL ${sdk.formatUsdc(v1.tvl)})`);
+// the faucet caps a wallet at 1k per call; the deployer holds no free USDC, so fund a whale
+const whale = await generateKeyPairSigner();
+await admin.sendTransaction([getTransferSolInstruction({ source: deployer, destination: whale.address, amount: lamports(200_000_000n) })]);
+const W = makeClient(whale);
+for (let i = 0; i < 8; i++) await W.sendTransaction([...(await sdk.faucetIxs(whale)), ...(await sdk.faucetIxs(whale)), ...(await sdk.faucetIxs(whale))]);
+let refusedCode: number | null = null;
+try {
+  await W.sendTransaction(
+    (await sdk.placeBetIxs(whale, { matchId: m1.matchId, marketType: 0, selectionIndex: 1, line: 0, minOdds: odds(m1, 1) }, 20_000n * U)).instructions,
+  );
+} catch (e) {
+  refusedCode = sdk.programErrorCode(e);
+  console.log(`  refused with program error ${refusedCode}: ${sdk.friendlyError(e)}`);
+}
+ok(refusedCode === 6014, "oversized draw bet refused on-chain (RedLineExceeded)");
+
+console.log("\n④ 3-leg parlay");
+const legs = markets.slice(1, 4).map((m) => ({ matchId: m.data.matchId, marketType: 0, selectionIndex: 0, line: 0, minOdds: odds(m.data, 0) }));
+const { combinedOdds } = await import("../../goalfi-frontend/src/solana/risk");
+const comb = combinedOdds(legs.map((l) => l.minOdds));
+const parlay = await sdk.placeParlayIxs(bettor, legs, 10n * U, BigInt(comb));
+await B.sendTransaction(parlay.instructions);
+const pBet = (await sdk.fetchBetsByOwner(rpc, bettor.address)).find((b) => b.address === parlay.bet)!;
+ok(pBet.data.legCount === 3, `parlay @${(Number(pBet.data.odds) / 1000).toFixed(2)} booked, liability sliced across 3 matrices`);
+
+console.log("\n⑤ settle + auto payout");
+const vaultToken = await sdk.vaultTokenAddress();
+const before = await sdk.fetchTokenBalance(rpc, bettor.address, sdk.USDC_MINT);
+await O.sendTransaction([await sdk.getSettleMarketInstructionAsync({ oracle, vaultToken, market: await sdk.marketAddress(m1.matchId), home: 2, away: 1 })]);
+for (const m of markets.slice(1, 4)) {
+  await O.sendTransaction([await sdk.getSettleMarketInstructionAsync({ oracle, vaultToken, market: m.address, home: 1, away: 0 })]);
+}
+const bets = await sdk.fetchBetsByOwner(rpc, bettor.address);
+for (const b of bets) await O.sendTransaction(await sdk.claimIxs(oracle, b.address, b.data));
+const after = await sdk.fetchTokenBalance(rpc, bettor.address, sdk.USDC_MINT);
+const settled = await sdk.fetchBetsByOwner(rpc, bettor.address);
+for (const b of settled) console.log(`  bet ${b.address.slice(0, 6)}… ${b.data.kind ? "parlay" : "single"} -> ${sdk.BET_STATUS[b.data.status]} paid ${sdk.formatUsdc(b.data.paid)}`);
+ok(after > before, `winnings paid to the bettor: +${sdk.formatUsdc(after - before)} USDC`);
+ok(settled.every((b) => b.data.status !== 0), "every bet resolved");
+
+console.log("\n⑥ LP exit");
+const v2 = (await sdk.fetchVaultState(rpc))!;
+console.log(`  vault: TVL ${sdk.formatUsdc(v2.tvl)} NAV ${v2.nav.toFixed(4)} reserve ${sdk.formatUsdc(v2.vault.reserve)} realised P&L ${sdk.formatUsdc(v2.vault.realizedPnl)} exit fee ${v2.exitFeeBps / 100}%`);
+const lpBefore = await sdk.fetchTokenBalance(rpc, lp.address, sdk.USDC_MINT);
+await L.sendTransaction(await sdk.withdrawIxs(lp, lpShares));
+const lpAfter = await sdk.fetchTokenBalance(rpc, lp.address, sdk.USDC_MINT);
+ok(lpAfter > lpBefore, `LP withdrew ${sdk.formatUsdc(lpAfter - lpBefore)} USDC (fee stays with remaining LPs)`);
+console.log("\nALL GOOD ✅");
+process.exit(0);

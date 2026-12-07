@@ -26,13 +26,6 @@ afterEach(() => {
 });
 
 describe("network deadlines", () => {
-  it("risk-engine requests (sign-bet, quotes) time out", async () => {
-    const pending = postParlayQuote({} as never);
-    const assertion = expect(pending).rejects.toBeInstanceOf(RequestTimeoutError);
-    await vi.advanceTimersByTimeAsync(DEFAULT_REQUEST_TIMEOUT_MS);
-    await assertion;
-  });
-
   it("matches-api reads time out and are not retried", async () => {
     const pending = getMatchesData("2026-11-04");
     const assertion = expect(pending).rejects.toBeInstanceOf(RequestTimeoutError);

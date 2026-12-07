@@ -4,7 +4,7 @@ import { useAppStore } from "@/store/useAppStore";
 import {
   TrophyIcon,
   ChartBarIcon,
-  ChatCircleIcon,
+  VaultIcon,
   UserIcon,
   type Icon as PhosphorIcon,
 } from "@phosphor-icons/react";
@@ -26,7 +26,7 @@ const tabs: { icon: TabIcon; label: string }[] = [
   { icon: ({ className }) => <FireIcon className={`${className} size-5 shrink-0`} />, label: "Feed" },
   { icon: phosphor(TrophyIcon), label: "Match" },
   { icon: phosphor(ChartBarIcon), label: "Trade" },
-  { icon: phosphor(ChatCircleIcon), label: "Buzz" },
+  { icon: phosphor(VaultIcon), label: "Vault" },
   { icon: phosphor(UserIcon), label: "Profile" },
 ];
 

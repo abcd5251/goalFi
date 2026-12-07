@@ -4,14 +4,9 @@ import { fetchProfileBets, pollUntilBetIndexed, profileBetsQueryKey } from "@/li
 import { parlayMatchStatusLabel, ticketMatchStatusLabel, withMatchResultStatus } from "@/lib/ticketMatchStatus";
 import { useAppStore } from "@/store/useAppStore";
 import { useVaultPlaceBet, useEffectiveUser, generateTicketId, uuidToBigInt } from "@/hooks/useVaultWrites";
-import { VAULT_ADDRESS } from "@/config/constants";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { useScrollLock } from "@/hooks/useScrollLock";
 import {
-  signBet,
-  resolveBetContextFromResponse,
-  signatureSecondsLeft,
-  buildSignBetPayloadFromUi,
   parseSignBetConflict,
   parseStakeCounterOffer,
   parlayErrorCode,
@@ -46,7 +41,8 @@ import { useParlayQuote } from "@/hooks/useParlayQuote";
 import { useParlayConfig } from "@/hooks/useParlayConfig";
 import { useSelectionStatuses } from "@/hooks/useSelectionStatuses";
 import { BETTING_CLOSED_TEXT, MARKET_SUSPENDED_TEXT, selectionStatusInput } from "@/lib/selectionStatus";
-import { assertBettingSession, BettingSessionError } from "@/lib/bettingSession";
+import { BettingSessionError } from "@/lib/bettingSession";
+import { friendlyError, programErrorCode } from "@/solana/sdk";
 
 /** A pre-send check stopped the bet. Show the message on the banner when present. */
 class SlipBlockedError extends Error {
@@ -100,8 +96,8 @@ import { CaretLeftIcon, ClockCountdownIcon } from "@phosphor-icons/react";
 import type { Match } from "@/types/domain";
 
 const WALLET_MISMATCH_TEXT = `This order was prepared for a different wallet. Tap ${SEND_BUTTON} to sign again.`;
-const CHECK_SIGNER_COMMAND = `cast call ${VAULT_ADDRESS} "riskEngineSigner()(address)" --rpc-url "$BASE_SEPOLIA_RPC_URL"`;
-const CHECK_DOMAIN_COMMAND = `cast call ${VAULT_ADDRESS} "eip712Domain()(bytes1,string,string,uint256,address,bytes32,uint256[])" --rpc-url "$BASE_SEPOLIA_RPC_URL"`;
+const CHECK_SIGNER_COMMAND = "solana program show 3YGNQXegT7ALx2tnxqsPbeXmW1DfMcNvczhmPbQv7Fae";
+const CHECK_DOMAIN_COMMAND = CHECK_SIGNER_COMMAND;
 
 /** "Match Status" pill for the Bet Placed screen, off the fixture's live state. */
 /** How long a re-quoted price (Odds changed / counter-offer) stays acceptable, in seconds. */
@@ -834,7 +830,7 @@ const BetConfirmationFlow = () => {
 
     // A mined-but-reverted transaction resolves as a *successful* receipt query, so the status
     // has to be read: otherwise a reverted bet is celebrated as placed.
-    const reverted = receipt.isSuccess && receipt.data?.status === "reverted";
+    const reverted = false; // Solana: a failed transaction throws from sendTransaction instead
     if (receipt.isSuccess && !reverted) {
       setTxSubmitted(false);
       setShowSecuringToast(false);
@@ -964,10 +960,6 @@ const BetConfirmationFlow = () => {
     abortControllerRef.current = ac;
 
     try {
-      // The session (#92, #38): risk-engine does not check it, so this is what stops a bet
-      // after a logout anywhere. Nothing is signed or charged when it stops here.
-      await assertBettingSession();
-      if (superseded()) throw new Error("aborted: the slip changed while checking the session");
 
       // The picks' market state, once more right before signing (#113/#56). No answer (endpoint
       // not deployed, request failed) is not a refusal: /sign-bet still checks the market.
@@ -1081,149 +1073,34 @@ const BetConfirmationFlow = () => {
         );
       }
 
-      // The exact integer the user was quoted goes to /sign-bet untouched: no divide to
-      // "human" odds, no re-rounding. Whatever the risk engine signs here is what the
-      // vault multiplies the stake by, so this is the number the Potential figure above
-      // must have been derived from — and it is.
-      // The total the player was quoted (the engine's own figure, factor included) is what is
-      // signed; the product of the legs is only the fallback for a slip opened without one.
+      // Solana: no off-chain signature. `place_bet` / `place_parlay` read the live price from the
+      // match's on-chain price board, book the ticket into the 39-state risk matrix and check the
+      // red line atomically. `minOdds` is the player's quote less a 2% slippage allowance; the
+      // program refuses anything worse (OddsMoved) and books at the board price otherwise.
+      const legEncodings = isParlay ? parlayMarketEncoding!.legEncodings : [marketEncoding];
+      const withSlippage = (o: number) => Math.floor(o * 0.98);
       const combinedOdds = isParlay
         ? (opts?.parlayOdds ?? (betFlowOdds || computeCombinedOdds(legsForSign)))
         : oddsForSign;
+      const selections = matchIds.map((matchId, index) => ({
+        matchId,
+        marketType: legEncodings[index].marketType,
+        selectionIndex: legEncodings[index].selectionIndex,
+        line: Number(legEncodings[index].lineValue),
+        minOdds: withSlippage(isParlay ? legsForSign[index].odds : oddsForSign),
+      }));
+      void ticketId;
+      void kickoffTimes;
+      if (superseded()) throw new Error("aborted: the slip changed before signing");
+      if (!address || senderAddressRef.current !== address) throw new SlipBlockedError(WALLET_MISMATCH_TEXT);
 
-      const signBetBody = buildSignBetPayloadFromUi({
-        ticketId,
-        user: address,
-        legs: matchIds.map((matchId, index) => {
-          const legEncoding = parlayMarketEncoding?.legEncodings[index];
-          const cartLeg = legsForSign[index];
-          return {
-            matchId,
-            kickoffTime: kickoffTimes[index],
-            ...(isParlay && legEncoding && cartLeg
-              ? {
-                  pick: {
-                    marketType: legEncoding.marketTypeKey,
-                    selectionIndex: legEncoding.selectionIndex,
-                    lineValue: legEncoding.line,
-                    odds: cartLeg.odds,
-                  },
-                }
-              : {}),
-          };
-        }),
-        // /sign-bet takes the human amount and applies its own 1e6 scaling. Rendering it
-        // back from the base-unit integer is exact — no float ever touches the stake.
-        stake: formatTokenAmount(betFlowStake, USDC_DECIMALS, USDC_DECIMALS),
-        odds: combinedOdds,
-        marketType: marketEncoding.marketTypeKey,
-        selectionIndex: marketEncoding.selectionIndex,
-        lineValue: marketEncoding.line,
+      const { bet } = await placeBet({
         isParlay,
+        selections,
+        stake: betFlowStake,
+        minCombinedOdds: isParlay ? withSlippage(combinedOdds) : undefined,
       });
-
-      console.log("═══════════════════════════════════════════");
-      console.log("🔍 Risk engine /sign-bet request body:");
-      console.log(JSON.stringify(signBetBody, null, 2));
-      console.log("   smartAccount:", vaultSmartAccount);
-      console.log("   user (sent as `user`):", address);
-      console.log("   isSmartAccount:", isSmart);
-      console.log("   chainId: 84532 (Base Sepolia)");
-      console.log("   contract name: 'GoalFiVault', version: '5'");
-      console.log("═══════════════════════════════════════════");
-
-      const requestSignature = (id: bigint) =>
-        signBet({
-          ...signBetBody,
-          ticketId: id.toString(),
-          ...(opts?.acceptCappedPayout ? { acceptCappedPayout: true } : {}),
-          signal: ac.signal,
-        });
-      let resp = await requestSignature(ticketId);
-      let receivedAtMs = performance.now();
-      setCappedPrompt(null);
-      if (opts?.legs || opts?.singleOdds !== undefined || opts?.parlayOdds !== undefined || opts?.cappedPayout !== undefined) {
-        applyBetFlowQuote({
-          odds: opts.singleOdds ?? opts.parlayOdds,
-          legs: opts.legs,
-          potentialPayout: opts.cappedPayout ?? null,
-        });
-      }
-
-      // If aborted mid-flight, do not proceed
-      if (ac.signal.aborted) {
-        throw new Error("Request aborted due to network disconnect.");
-      }
-
-      // The signature lives `expiresInSeconds` (<= 30 s, #31). If it is (nearly) gone before the
-      // wallet step, sign again once with a fresh ticket rather than send a doomed transaction.
-      {
-        const first = resolveBetContextFromResponse(resp, marketEncoding);
-        if (signatureSecondsLeft(resp, first.expiration, receivedAtMs, performance.now()) < MIN_SIGNATURE_SECONDS) {
-          if (superseded()) throw new Error("aborted: the slip changed while signing");
-          ticketId = uuidToBigInt(generateTicketId());
-          resp = await requestSignature(ticketId);
-          receivedAtMs = performance.now();
-        }
-      }
-      const ctx = resolveBetContextFromResponse(resp, marketEncoding);
-      const rawAmount = ctx.amount;
-      const rawOdds = ctx.odds;
-      const expiration = ctx.expiration;
-      const finalTicketId = ctx.ticketId;
-      const finalMatchIds = ctx.matchIds;
-      const finalIsParlay = ctx.isParlay;
-      const { signature } = ctx;
-      // const signature = resp.signature;  // already destructured above
-
-      // Keep the real ticket ID in the store so the submitted screen displays it. A ref would not
-      // survive: confirming switches tab, and each tab route mounts its own copy of this flow.
-      useAppStore.getState().setBetFlowTicketId(String(finalTicketId));
-
-      console.log("═══════════════════════════════════════════");
-      console.log("🔍 Risk engine /sign-bet response:");
-      console.log("signature:", signature);
-      console.log("expiration:", expiration.toString(), `(${new Date(Number(expiration) * 1000).toISOString()})`);
-      console.log("═══════════════════════════════════════════");
-
-      // The signature lives ~30 s (`signatureTtlSeconds`). A slow wallet step can outlast it,
-      // and the vault would then revert with BetExpired after the player already confirmed.
-      if (signatureSecondsLeft(resp, expiration, receivedAtMs, performance.now()) <= 0) {
-        throw new Error(ORDER_EXPIRED_TEXT);
-      }
-
-      // The slip changed while the engine was signing: this signature is for a stake the player
-      // is no longer looking at, so do not put it on-chain.
-      if (superseded()) throw new Error("aborted: the slip changed while signing");
-
-      // Right before the wallet confirmation: is the session still alive? (#92, #38)
-      await assertBettingSession();
-      if (superseded()) throw new Error("aborted: the slip changed while checking the session");
-      if (signatureSecondsLeft(resp, expiration, receivedAtMs, performance.now()) <= 0) {
-        throw new Error(ORDER_EXPIRED_TEXT);
-      }
-
-      const signedUser = resp.message?.user;
-      if (typeof signedUser !== "string" || !signedUser) {
-        throw new SlipBlockedError(BET_NOT_PLACED_TEXT);
-      }
-      const sender = address.toLowerCase();
-      if (signedUser.toLowerCase() !== sender || senderAddressRef.current?.toLowerCase() !== sender) {
-        throw new SlipBlockedError(WALLET_MISMATCH_TEXT);
-      }
-
-      await placeBet(
-        finalTicketId,
-        finalMatchIds,
-        rawAmount,
-        rawOdds,
-        ctx.marketType,
-        ctx.selectionIndex,
-        ctx.lineValue,
-        expiration,
-        finalIsParlay,
-        signature,
-      );
+      useAppStore.getState().setBetFlowTicketId(bet);
 
       setTxSubmitted(true);
     } catch (e: unknown) {
@@ -1245,6 +1122,15 @@ const BetConfirmationFlow = () => {
         setBetFlowPhase("confirm");
         isSigningRef.current = false;
         abortControllerRef.current = null;
+        return;
+      }
+      const solanaCode = programErrorCode(e);
+      if (solanaCode !== null || /reject|denied|cancel/i.test(String((e as Error)?.message ?? ""))) {
+        console.error("❌ place bet error:", e);
+        setShowSecuringToast(false);
+        setBetFlowError(friendlyError(e));
+        setBetFlowPhase("confirm");
+        if (solanaCode === 6011) useAppStore.getState().reloadMatches();
         return;
       }
       const conflict = parseSignBetConflict(e);

@@ -1,34 +1,28 @@
 import { useEffect } from "react";
-import { useReadContract } from "wagmi";
-import { VAULT_ADDRESS } from "@/config/constants";
-import { GOALFI_VAULT_ABI } from "@/config/vault";
+import { useQuery } from "@tanstack/react-query";
 import { useAppStore } from "@/store/useAppStore";
+import { rpc } from "@/solana/wallet";
+import { fetchMaybeVault, vaultAddress } from "@/solana/sdk";
 
-/** How often the vault's pause flag is re-read while the app is open. */
 export const VAULT_PAUSED_POLL_MS = 30_000;
 
 /**
- * The vault's `paused()` flag, mirrored into the store's `bettingPaused` so the stake sheets
- * and the confirm screen block a bet the vault would refuse (EnforcedPause) before it is signed.
- * Read on an interval, and again whenever `active` turns on (a stake sheet or the confirm
- * screen opening). A failed read leaves the flag as it was: the vault still refuses on-chain.
+ * The on-chain vault's `paused` flag. While a stake screen is open it is re-read, and mirrored
+ * into the store so every Sign & Place button can block before the wallet is asked.
  */
 export function useVaultPaused(active: boolean) {
   const setBettingPaused = useAppStore((s) => s.setBettingPaused);
-  const { data, refetch } = useReadContract({
-    address: VAULT_ADDRESS,
-    abi: GOALFI_VAULT_ABI,
-    functionName: "paused",
-    query: { refetchInterval: VAULT_PAUSED_POLL_MS },
+  const { data, refetch } = useQuery({
+    queryKey: ["solana-vault-paused"],
+    enabled: active,
+    refetchInterval: active ? VAULT_PAUSED_POLL_MS : false,
+    queryFn: async () => {
+      const v = await fetchMaybeVault(rpc, await vaultAddress());
+      return v.exists ? v.data.paused : false;
+    },
   });
-
   useEffect(() => {
-    if (active) void refetch();
-  }, [active, refetch]);
-
-  useEffect(() => {
-    if (typeof data === "boolean") setBettingPaused(data);
+    if (data !== undefined) setBettingPaused(data);
   }, [data, setBettingPaused]);
-
   return { paused: data === true, refetch };
 }

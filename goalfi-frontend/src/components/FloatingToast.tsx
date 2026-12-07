@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 import { useAppStore } from "@/store/useAppStore";
-import { AuthButton, type AuthButtonProps } from "@coinbase/cdp-react/components/AuthButton";
-import { SignInModal, SignInModalTrigger } from "@coinbase/cdp-react/components/SignInModal";
+import { useConnectModal } from "@/components/auth/SolanaConnectModal";
 import {
   CaretRightIcon,
   CheckCircleIcon,
@@ -12,12 +11,6 @@ import {
   ArrowCounterClockwiseIcon,
   UserCircleIcon,
 } from "@phosphor-icons/react";
-
-const ToastAuthPlaceholder: AuthButtonProps["placeholder"] = () => (
-  <span className="shrink-0 font-oxanium font-normal text-[12px] leading-[18px] text-[#00E676]/60 underline underline-offset-2 decoration-[#00E676]/60">
-    Sign In
-  </span>
-);
 
 /**
  * The five standardised notification types (Figma 2193:2567).
@@ -80,7 +73,8 @@ const ToastShell = ({
 );
 
 const FloatingToast = () => {
-  const { toastMessage, setActiveTab, addToParlayCart, pauseToastDismiss, clearToast } = useAppStore();
+  const { toastMessage, setActiveTab, addToParlayCart, clearToast } = useAppStore();
+  const openConnect = useConnectModal((s) => s.open);
   const sticky = toastMessage?.sticky ?? false;
 
   // A sticky toast (an info-button explanation) has no timer, so a tap anywhere outside it is
@@ -102,29 +96,6 @@ const FloatingToast = () => {
 
   // ── Figma-designed "auth" toast (node 1437:2885) — sign in without leaving the screen ──
   if (variant === "auth") {
-    const toastSignInModal: AuthButtonProps["signInModal"] = (props) => (
-      <SignInModal
-        {...props}
-        setIsOpen={(open) => {
-          if (open) {
-            pauseToastDismiss();
-          } else {
-            clearToast();
-          }
-          props.setIsOpen?.(open);
-        }}
-      >
-        <SignInModalTrigger>
-          <button
-            type="button"
-            className="shrink-0 font-oxanium font-normal text-[12px] leading-[18px] text-[#00E676] underline underline-offset-2 decoration-[#00E676]"
-          >
-            Sign In
-          </button>
-        </SignInModalTrigger>
-      </SignInModal>
-    );
-
     return (
       <div className="fixed bottom-28 left-1/2 z-[100] w-[92%] max-w-[420px] -translate-x-1/2">
         <div
@@ -140,14 +111,16 @@ const FloatingToast = () => {
               {toastMessage.message}
             </p>
           </div>
-          <AuthButton
-            className="shrink-0"
-            closeOnSuccessDelay={0}
-            onSignInSuccess={clearToast}
-            placeholder={ToastAuthPlaceholder}
-            signInModal={toastSignInModal}
-            signOutButton={() => null}
-          />
+          <button
+            type="button"
+            onClick={() => {
+              clearToast();
+              openConnect();
+            }}
+            className="shrink-0 font-oxanium font-normal text-[12px] leading-[18px] text-[#00E676] underline underline-offset-2 decoration-[#00E676]"
+          >
+            Connect
+          </button>
         </div>
       </div>
     );

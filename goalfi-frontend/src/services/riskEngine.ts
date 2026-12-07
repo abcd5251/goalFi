@@ -1,4 +1,5 @@
-import type { SignedLpWithdrawPayload } from "@/lib/lpWithdrawAuth";
+/** Legacy EVM LP-withdraw payload (unused on Solana; kept so the old service signatures type-check). */
+type SignedLpWithdrawPayload = Record<string, unknown>;
 import {
   KNOWN_SIGN_BET_MARKET_TYPES,
   isKnownSignBetMarketType,
@@ -1101,10 +1102,11 @@ export interface ParlayQuote {
   expiresAt: number;
 }
 
-export const getParlayConfig = (): Promise<ParlayConfig> => request<ParlayConfig>("/parlay/config");
+/** Solana: config and quotes come from the chain (see `@/solana/quotes`). */
+export const getParlayConfig = (): Promise<ParlayConfig> => import("@/solana/quotes").then((m) => m.solanaParlayConfig());
 
-export const postParlayQuote = (body: ParlayQuoteRequest, signal?: AbortSignal): Promise<ParlayQuote> =>
-  request<ParlayQuote>("/parlay/quote", { method: "POST", body: JSON.stringify(body), signal });
+export const postParlayQuote = (body: ParlayQuoteRequest, _signal?: AbortSignal): Promise<ParlayQuote> =>
+  import("@/solana/quotes").then((m) => m.solanaParlayQuote(body));
 
 /** The §2.6 code a failed request carried, or null (network failure, other errors). */
 export function parlayErrorCode(error: unknown): ParlayErrorCode | null {

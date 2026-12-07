@@ -3,11 +3,6 @@ import { act, fireEvent, render } from "@testing-library/react";
 import FloatingToast from "@/components/FloatingToast";
 
 // The auth variant pulls in Coinbase's CSS-bundled components, which node can't import.
-vi.mock("@coinbase/cdp-react/components/AuthButton", () => ({ AuthButton: () => null }));
-vi.mock("@coinbase/cdp-react/components/SignInModal", () => ({
-  SignInModal: () => null,
-  SignInModalTrigger: () => null,
-}));
 import { useAppStore } from "@/store/useAppStore";
 
 /**

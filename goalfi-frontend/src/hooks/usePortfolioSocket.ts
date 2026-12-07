@@ -2,7 +2,10 @@ import { useEffect, useRef, useCallback } from "react";
 import { useAppStore } from "@/store/useAppStore";
 import { useUsdcBalance } from "@/hooks/useVaultReads";
 import { useEffectiveUser } from "@/hooks/useVaultWrites";
-import { getUserBets, type BetTicket } from "@/services/riskEngine";
+import type { BetTicket } from "@/services/riskEngine";
+import type { Address } from "@solana/kit";
+import { rpc } from "@/solana/wallet";
+import { getUserBetTickets } from "@/solana/sdk";
 import { USDC_DECIMALS } from "@/config/constants";
 import { payoutBaseUnits } from "@/lib/odds";
 
@@ -38,7 +41,8 @@ function derivePortfolio(tickets: BetTicket[]) {
     if (status === "pending" || status === "active") {
       openBetsRaw += amount;
     } else if (status === "won" || status === "finished") {
-      wonPayoutRaw += payoutBaseUnits(amount, Number(toBaseUnits(t.odds)));
+      // Profit only: the stake came back with the payout.
+      wonPayoutRaw += payoutBaseUnits(amount, Number(toBaseUnits(t.odds))) - amount;
     } else if (status === "lost") {
       lostStakeRaw += amount;
     }
@@ -97,7 +101,7 @@ export function usePortfolioSocket() {
 
     const seq = ++requestSeqRef.current;
     try {
-      const tickets = await getUserBets(address);
+      const tickets = (await getUserBetTickets(rpc, address as Address)) as unknown as BetTicket[];
       if (seq !== requestSeqRef.current) return;
 
       const { openBetsValue, pnl } = derivePortfolio(tickets);
