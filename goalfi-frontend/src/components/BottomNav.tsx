@@ -54,7 +54,8 @@ const BottomNav = () => {
   };
 
   const renderStandardTab = (tab: { icon: TabIcon; label: string }, i: number) => {
-    const isActive = activeTab === i;
+    // Risk Room (activeTab 5) lives under the Vault tab on phones: the two pages link to each other.
+    const isActive = activeTab === i || (i === 3 && activeTab === 5);
 
     return (
       <button

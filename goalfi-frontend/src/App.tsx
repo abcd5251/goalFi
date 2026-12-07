@@ -16,6 +16,7 @@ import { useParlayConfig } from "@/hooks/useParlayConfig";
 import { useWeb3Auth } from "@/hooks/useWeb3Auth";
 import { usePortfolioSocket } from "@/hooks/usePortfolioSocket";
 import BottomNav from "@/components/BottomNav";
+import { DesktopNav } from "@/components/DesktopNav";
 import FloatingToast from "@/components/FloatingToast";
 import UpdateBanner from "@/components/UpdateBanner";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -66,7 +67,14 @@ const queryClient = new QueryClient({
  */
 const TAB_PATHS = ["/feed", "/match", "/trade", "/vault", "/profile"] as const;
 
-type TabConfig = { index: number; element: JSX.Element; title: string; wide?: boolean };
+type TabConfig = {
+  index: number;
+  element: JSX.Element;
+  title: string;
+  wide?: boolean;
+  /** Tailwind max-width for the content column from 1024px up (the phone column is centred). */
+  desktopWidth?: string;
+};
 
 /**
  * Risk Room is not one of the five bottom tabs. Its `index` (5) has no entry in `TAB_PATHS`, so
@@ -77,11 +85,11 @@ const RISK_PATH = "/risk";
 const RISK_TAB: TabConfig = { index: 5, element: <RiskRoom />, title: "Risk Room unavailable", wide: true };
 
 const TABS: TabConfig[] = [
-  { index: 0, element: <Feed />, title: "Home feed unavailable" },
-  { index: 1, element: <MatchPage />, title: "Matches unavailable" },
-  { index: 2, element: <TradeHall />, title: "Trade Hall unavailable" },
-  { index: 3, element: <VaultPage />, title: "House Pool unavailable" },
-  { index: 4, element: <Profile />, title: "Profile unavailable" },
+  { index: 0, element: <Feed />, title: "Home feed unavailable", desktopWidth: "lg:max-w-[720px]" },
+  { index: 1, element: <MatchPage />, title: "Matches unavailable", desktopWidth: "lg:max-w-[720px]" },
+  { index: 2, element: <TradeHall />, title: "Trade Hall unavailable", desktopWidth: "lg:max-w-[720px]" },
+  { index: 3, element: <VaultPage />, title: "House Pool unavailable", desktopWidth: "lg:max-w-[1200px]" },
+  { index: 4, element: <Profile />, title: "Profile unavailable", desktopWidth: "lg:max-w-[720px]" },
 ];
 
 function MainApp({ tab }: { tab: TabConfig }) {
@@ -103,7 +111,9 @@ function MainApp({ tab }: { tab: TabConfig }) {
   }, [tab.index, setActiveTab]);
 
   return (
-    <div className={`app-shell app-background ${tab.wide ? "" : "mx-auto max-w-[430px]"}`}>
+    <div className={`app-shell app-background ${tab.wide ? "" : "mx-auto max-w-[430px] lg:max-w-none"}`}>
+      {/* The Risk Room draws its own top bar; every other route gets this one from 1024px up. */}
+      {!tab.wide && <DesktopNav />}
       <ErrorBoundary
         resetKeys={[tab.index]}
         fallbackTitle={tab.title}
@@ -114,15 +124,13 @@ function MainApp({ tab }: { tab: TabConfig }) {
          * background, so a chunk fetch shows the same gradient instead of a
          * placeholder that is not in the design.
          */}
-        <Suspense fallback={null}>{tab.element}</Suspense>
+        <Suspense fallback={null}>
+          {tab.wide ? tab.element : <div className={`lg:mx-auto lg:min-h-[calc(100dvh-56px)] lg:w-full ${tab.desktopWidth === "lg:max-w-[1200px]" ? "" : "lg:border-x lg:border-white/5"} ${tab.desktopWidth ?? "lg:max-w-[720px]"}`}>{tab.element}</div>}
+        </Suspense>
       </ErrorBoundary>
-      {tab.wide ? (
-        <div className="lg:hidden">
-          <BottomNav />
-        </div>
-      ) : (
+      <div className="lg:hidden">
         <BottomNav />
-      )}
+      </div>
       <Suspense fallback={null}>
         <ComingSoonModal />
         <RulesModal />
