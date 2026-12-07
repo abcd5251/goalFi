@@ -1,9 +1,11 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { fetchMarket, fetchVaultState, type Market, type VaultState } from "@/solana/sdk";
-import { rpc } from "@/solana/wallet";
+import { fetchMarket, fetchVaultState, simulatePlaceBet, type Market, type Selection, type SimulatedBet, type VaultState } from "@/solana/sdk";
+import { rpc, useSolanaWallet } from "@/solana/wallet";
 import {
   ERR,
+  MIN_STAKE,
+  combinedOdds,
   maxAcceptedStake,
   programLine,
   wouldAccept,
@@ -45,7 +47,18 @@ export type RiskPreviewState =
       maxStake: bigint | null;
       /** The send button should be disabled: the program is certain to refuse it. */
       blocking: boolean;
+      /**
+       * The program's own verdict: the exact bet transaction simulated against the live chain as the
+       * connected wallet (no signature, nothing sent). `null` while no wallet is connected or before
+       * the first answer; the TS mirror above is the instant estimate meanwhile.
+       */
+      sim: SimState | null;
     };
+
+export type SimState =
+  | { status: "pending" }
+  /** `stale`: the answer is for a previous stake / board refresh and a newer one is on its way. */
+  | { status: "done"; result: SimulatedBet; stale: boolean };
 
 /** Refusals the preview is sure about; anything else (stale odds, closed market) is left to the program. */
 const BLOCKING: number[] = [ERR.RedLineExceeded, ERR.InsufficientFreeLiquidity, ERR.PayoutCapped];
@@ -71,6 +84,47 @@ export function useRiskPreview({ legs, stake, enabled }: { legs: PreviewLeg[]; s
   });
 
   const data = query.data;
+  const wallet = useSolanaWallet((s) => s.address);
+
+  // The selections exactly as `place_bet` / `place_parlay` will receive them, at the board odds.
+  const selections = useMemo(() => {
+    if (!data || legs.length === 0) return null;
+    const out: Selection[] = [];
+    for (let i = 0; i < legs.length; i++) {
+      const l = legs[i];
+      const market = data.markets[i];
+      const line = programLine(l.marketType, l.selectionIndex, l.homeLine);
+      const slot = market?.slots.find((s) => s.active === 1 && s.marketType === l.marketType && s.selection === l.selectionIndex && s.line === line);
+      if (!slot || slot.odds === 0) return null;
+      out.push({ matchId: l.matchId, marketType: l.marketType, selectionIndex: l.selectionIndex, line, minOdds: slot.odds });
+    }
+    return out;
+  }, [data, legs]);
+
+  const simKey = selections ? `${wallet}|${stake}|${selections.map((s) => `${s.matchId}:${s.marketType}:${s.selectionIndex}:${s.line}:${s.minOdds}`).join(",")}|${data?.at}` : "";
+  const simQuery = useQuery({
+    queryKey: [RISK_PREVIEW_KEY, "risk-sim", simKey],
+    enabled: enabled && !!wallet && !!selections && stake >= MIN_STAKE,
+    staleTime: 3_000,
+    retry: false,
+    placeholderData: (prev) => prev,
+    queryFn: () =>
+      simulatePlaceBet(
+        rpc,
+        wallet!,
+        selections!,
+        stake,
+        selections!.length > 1 ? BigInt(combinedOdds(selections!.map((s) => s.minOdds))) : undefined,
+      ),
+  });
+  const { data: simData, isPlaceholderData: simOld, isFetching: simFetching, error: simError } = simQuery;
+  const sim = useMemo<SimState | null>(() => {
+    if (!enabled || !wallet || !selections || stake < MIN_STAKE) return null;
+    if (simData) return { status: "done", result: simData, stale: simOld || simFetching };
+    if (simError) return { status: "done", result: { ok: false, code: null, message: simError.message?.slice(0, 120) || "simulation failed" }, stale: false };
+    return { status: "pending" };
+  }, [enabled, wallet, selections, stake, simData, simOld, simFetching, simError]);
+
   return useMemo<RiskPreviewState>(() => {
     if (!enabled || legs.length === 0 || stake <= 0n) return { status: "idle" };
     if (!data) return query.isError ? { status: "offline" } : { status: "loading" };
@@ -102,16 +156,22 @@ export function useRiskPreview({ legs, stake, enabled }: { legs: PreviewLeg[]; s
     const decide = (s: bigint) =>
       inputs.length === 1 ? wouldAccept({ leg: inputs[0], stake: s, tvl, locked }) : wouldAcceptParlay({ legs: inputs, stake: s, tvl, locked });
     const decision = decide(stake);
-    const blocking = !decision.accepted && decision.error !== null && BLOCKING.includes(decision.error);
+    const mirrorBlocks = !decision.accepted && decision.error !== null && BLOCKING.includes(decision.error);
+    // A fresh simulation is authoritative: it refuses for reasons the mirror cannot see (stale odds,
+    // closed market, pause) and clears a mirror refusal that came from a stale read.
+    const fresh = sim?.status === "done" && !sim.stale ? sim.result : null;
+    const programRefuses = fresh !== null && !fresh.ok && fresh.code !== null;
+    const blocking = fresh?.ok ? false : programRefuses || mirrorBlocks;
     return {
       status: "ready",
       decision,
       legs: infos,
       vault: data.vault,
       stake,
-      maxStake: blocking ? maxAcceptedStake(decide, stake) : null,
+      maxStake: mirrorBlocks ? maxAcceptedStake(decide, stake) : null,
       blocking,
+      sim,
     };
     // `data.at` changes on every refetch, which is what re-reads the clock for the red line.
-  }, [enabled, legs, stake, data, query.isError]);
+  }, [enabled, legs, stake, data, query.isError, sim]);
 }

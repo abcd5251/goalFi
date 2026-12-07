@@ -5,9 +5,18 @@
 import {
   AccountRole,
   address,
+  appendTransactionMessageInstructions,
+  compileTransaction,
+  createNoopSigner,
+  createTransactionMessage,
   getBase58Decoder,
+  getBase64EncodedWireTransaction,
   getBase64Encoder,
+  pipe,
+  setTransactionMessageFeePayer,
+  setTransactionMessageLifetimeUsingBlockhash,
   type Address,
+  type Blockhash,
   type Base58EncodedBytes,
   type ReadonlyUint8Array,
   type Instruction,
@@ -42,6 +51,10 @@ import {
   getPlaceParlayInstructionAsync,
   getSettleParlayInstructionAsync,
   getWithdrawInstructionAsync,
+  parseBetPlacedEvent,
+  parseParlayPlacedEvent,
+  BET_PLACED_EVENT_DISCRIMINATOR,
+  PARLAY_PLACED_EVENT_DISCRIMINATOR,
   type Bet,
   type Market,
   type Vault,
@@ -203,6 +216,106 @@ export async function claimIxs(payer: TransactionSigner, betAddr: Address, bet: 
   return [ensureAta, { ...ix, accounts: [...ix.accounts, ...legs] }];
 }
 
+// ───────────────────────── simulation (the program's own verdict) ─────────────────────────
+
+/** What the program said when the exact bet transaction was simulated against the live chain. */
+export type SimulatedBet =
+  | {
+      ok: true;
+      /** Booked payout (rebate included) and the match worst case before / after, from the program's event. */
+      payout: bigint;
+      maxLossBefore: bigint;
+      maxLossAfter: bigint;
+      redLine: bigint;
+      rebateBps: number;
+      unitsConsumed: bigint | null;
+    }
+  | {
+      ok: false;
+      /** GoalFi program error (6000+) when the program refused; null when the simulation itself failed. */
+      code: number | null;
+      message: string;
+    };
+
+/** Any 32-byte value: the RPC swaps in a fresh blockhash (`replaceRecentBlockhash`). */
+const SIM_BLOCKHASH = "11111111111111111111111111111111" as Blockhash;
+
+function customErrorCode(err: unknown): number | null {
+  const ie = (err as { InstructionError?: [unknown, unknown] } | null)?.InstructionError;
+  const custom = (ie?.[1] as { Custom?: number | bigint } | undefined)?.Custom;
+  return custom === undefined ? null : Number(custom);
+}
+
+/** Decode Anchor `emit!` events ("Program data: <base64>") from simulation logs. */
+export function decodeBetEvents(logs: readonly string[]) {
+  const out: { kind: "single" | "parlay"; payout: bigint; maxLossBefore: bigint; maxLossAfter: bigint; redLine: bigint; rebateBps: number }[] = [];
+  const eq = (a: Uint8Array, d: ReadonlyUint8Array) => d.every((x, i) => a[i] === x);
+  for (const line of logs) {
+    const m = /^Program data: (.+)$/.exec(line);
+    if (!m) continue;
+    const bytes = new Uint8Array(b64.encode(m[1]));
+    if (eq(bytes, BET_PLACED_EVENT_DISCRIMINATOR)) {
+      const e = parseBetPlacedEvent(bytes);
+      out.push({ kind: "single", payout: e.payout, maxLossBefore: e.maxLossBefore, maxLossAfter: e.maxLossAfter, redLine: e.redLine, rebateBps: e.rebateBps });
+    } else if (eq(bytes, PARLAY_PLACED_EVENT_DISCRIMINATOR)) {
+      const e = parseParlayPlacedEvent(bytes);
+      out.push({ kind: "parlay", payout: e.payout, maxLossBefore: e.maxLossBefore, maxLossAfter: e.maxLossAfter, redLine: e.redLine, rebateBps: 0 });
+    }
+  }
+  return out;
+}
+
+/** Simulate instructions as `feePayer` without a signature (no wallet prompt, nothing is sent). */
+export async function simulateInstructions(rpc: GoalFiRpc, feePayer: Address, instructions: Instruction[]) {
+  const message = pipe(
+    createTransactionMessage({ version: 0 }),
+    (m) => setTransactionMessageFeePayer(feePayer, m),
+    (m) => setTransactionMessageLifetimeUsingBlockhash({ blockhash: SIM_BLOCKHASH, lastValidBlockHeight: 0n }, m),
+    (m) => appendTransactionMessageInstructions(instructions, m),
+  );
+  const wire = getBase64EncodedWireTransaction(compileTransaction(message));
+  const { value } = await rpc
+    .simulateTransaction(wire, { encoding: "base64", sigVerify: false, replaceRecentBlockhash: true, commitment: "confirmed" })
+    .send();
+  return { err: value.err as unknown, logs: (value.logs ?? []) as readonly string[], unitsConsumed: (value.unitsConsumed ?? null) as bigint | null };
+}
+
+/**
+ * Build the exact `place_bet` / `place_parlay` transaction the wallet would sign and simulate it.
+ * The program runs every check (pause, market status, kickoff close, odds age, red line, book cap,
+ * parlay cap) on current chain state, so this is the authoritative answer the TS mirror approximates.
+ */
+export async function simulatePlaceBet(
+  rpc: GoalFiRpc,
+  user: Address,
+  selections: Selection[],
+  stake: bigint,
+  minCombinedOdds?: bigint,
+): Promise<SimulatedBet> {
+  const signer = createNoopSigner(user);
+  const { instructions } =
+    selections.length > 1
+      ? await placeParlayIxs(signer, selections, stake, minCombinedOdds ?? 0n)
+      : await placeBetIxs(signer, selections[0], stake);
+  const sim = await simulateInstructions(rpc, user, instructions);
+  if (sim.err) {
+    const code = customErrorCode(sim.err);
+    if (code !== null && code >= 6000) return { ok: false, code, message: FRIENDLY[code] ?? ERROR_NAMES[code - 6000] ?? `program error ${code}` };
+    return { ok: false, code: null, message: simFailureText(sim.err, sim.logs) };
+  }
+  const ev = decodeBetEvents(sim.logs)[0];
+  if (!ev) return { ok: false, code: null, message: "simulation returned no bet event" };
+  return { ok: true, payout: ev.payout, maxLossBefore: ev.maxLossBefore, maxLossAfter: ev.maxLossAfter, redLine: ev.redLine, rebateBps: ev.rebateBps, unitsConsumed: sim.unitsConsumed };
+}
+
+function simFailureText(err: unknown, logs: readonly string[]): string {
+  const s = typeof err === "string" ? err : JSON.stringify(err, (_, v) => (typeof v === "bigint" ? Number(v) : v));
+  if (/AccountNotFound/.test(s)) return "this wallet has no SOL yet";
+  if (logs.some((l) => /AccountNotInitialized|3012/.test(l))) return "this wallet has no USDC account yet";
+  if (logs.some((l) => /insufficient funds/i.test(l))) return "not enough USDC in this wallet";
+  return s.length > 120 ? s.slice(0, 120) + "…" : s;
+}
+
 // ───────────────────────── reads ─────────────────────────
 
 export interface VaultState {
@@ -324,6 +437,14 @@ export function programErrorCode(e: unknown): number | null {
   const m = /custom program error: 0x([0-9a-f]+)/i.exec(String((e as Error)?.message ?? ""));
   return m ? parseInt(m[1], 16) : null;
 }
+
+/** GoalFiError variant names, index = code - 6000 (lib.rs order). */
+export const ERROR_NAMES = [
+  "Paused", "AmountTooSmall", "PoolInsolvent", "InsufficientFreeLiquidity", "InvalidParam", "FaucetDisabled",
+  "MarketFinal", "MarketNotFinal", "MarketClosed", "OddsStale", "SelectionNotOffered", "OddsMoved", "InvalidLine",
+  "InvalidOdds", "RedLineExceeded", "InvalidLegCount", "SameMatch", "InvalidMarketAccount", "PayoutCapped",
+  "AlreadyClaimed", "MarketNotStarted", "KickoffLocked",
+] as const;
 
 const FRIENDLY: Record<number, string> = {
   6000: "Betting is paused",

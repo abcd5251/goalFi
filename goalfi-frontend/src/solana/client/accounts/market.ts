@@ -13,18 +13,28 @@ export const MARKET_DISCRIMINATOR: ReadonlyUint8Array = new Uint8Array([219, 190
 
 export function getMarketDiscriminatorBytes(): ReadonlyUint8Array { return fixEncoderSize(getBytesEncoder(), 8).encode(MARKET_DISCRIMINATOR); }
 
-export type Market = { discriminator: ReadonlyUint8Array; matchId: bigint; kickoff: bigint; status: number; homeScore: number; awayScore: number; bump: number; betCount: number; oddsUpdatedAt: bigint; totalStake: bigint; parlayStake: bigint; maxLoss: bigint; housePnl: bigint; matrix: Array<bigint>; slots: Array<Slot>;  };
+export type Market = { discriminator: ReadonlyUint8Array; matchId: bigint; kickoff: bigint; status: number; homeScore: number; awayScore: number; bump: number; betCount: number; oddsUpdatedAt: bigint; totalStake: bigint; parlayStake: bigint; maxLoss: bigint; housePnl: bigint; matrix: Array<bigint>; slots: Array<Slot>; 
+/**
+ * Sum of the liability slices every parlay booked on this match (never reduced). Carried into
+ * `Vault::parlay_carry` when the match goes final.
+ */
+parlayLiability: bigint;  };
 
-export type MarketArgs = { matchId: number | bigint; kickoff: number | bigint; status: number; homeScore: number; awayScore: number; bump: number; betCount: number; oddsUpdatedAt: number | bigint; totalStake: number | bigint; parlayStake: number | bigint; maxLoss: number | bigint; housePnl: number | bigint; matrix: Array<number | bigint>; slots: Array<SlotArgs>;  };
+export type MarketArgs = { matchId: number | bigint; kickoff: number | bigint; status: number; homeScore: number; awayScore: number; bump: number; betCount: number; oddsUpdatedAt: number | bigint; totalStake: number | bigint; parlayStake: number | bigint; maxLoss: number | bigint; housePnl: number | bigint; matrix: Array<number | bigint>; slots: Array<SlotArgs>; 
+/**
+ * Sum of the liability slices every parlay booked on this match (never reduced). Carried into
+ * `Vault::parlay_carry` when the match goes final.
+ */
+parlayLiability: number | bigint;  };
 
 /** Gets the encoder for {@link MarketArgs} account data. */
 export function getMarketEncoder(): FixedSizeEncoder<MarketArgs> {
-    return transformEncoder(getStructEncoder([['discriminator', fixEncoderSize(getBytesEncoder(), 8)], ['matchId', getU64Encoder()], ['kickoff', getI64Encoder()], ['status', getU8Encoder()], ['homeScore', getU8Encoder()], ['awayScore', getU8Encoder()], ['bump', getU8Encoder()], ['betCount', getU32Encoder()], ['oddsUpdatedAt', getI64Encoder()], ['totalStake', getU64Encoder()], ['parlayStake', getU64Encoder()], ['maxLoss', getU64Encoder()], ['housePnl', getI64Encoder()], ['matrix', getArrayEncoder(getI64Encoder(), { size: 39 })], ['slots', getArrayEncoder(getSlotEncoder(), { size: 18 })]]), (value) => ({ ...value, discriminator: MARKET_DISCRIMINATOR }));
+    return transformEncoder(getStructEncoder([['discriminator', fixEncoderSize(getBytesEncoder(), 8)], ['matchId', getU64Encoder()], ['kickoff', getI64Encoder()], ['status', getU8Encoder()], ['homeScore', getU8Encoder()], ['awayScore', getU8Encoder()], ['bump', getU8Encoder()], ['betCount', getU32Encoder()], ['oddsUpdatedAt', getI64Encoder()], ['totalStake', getU64Encoder()], ['parlayStake', getU64Encoder()], ['maxLoss', getU64Encoder()], ['housePnl', getI64Encoder()], ['matrix', getArrayEncoder(getI64Encoder(), { size: 39 })], ['slots', getArrayEncoder(getSlotEncoder(), { size: 18 })], ['parlayLiability', getU64Encoder()]]), (value) => ({ ...value, discriminator: MARKET_DISCRIMINATOR }));
 }
 
 /** Gets the decoder for {@link Market} account data. */
 export function getMarketDecoder(): FixedSizeDecoder<Market> {
-    return getStructDecoder([['discriminator', fixDecoderSize(getBytesDecoder(), 8)], ['matchId', getU64Decoder()], ['kickoff', getI64Decoder()], ['status', getU8Decoder()], ['homeScore', getU8Decoder()], ['awayScore', getU8Decoder()], ['bump', getU8Decoder()], ['betCount', getU32Decoder()], ['oddsUpdatedAt', getI64Decoder()], ['totalStake', getU64Decoder()], ['parlayStake', getU64Decoder()], ['maxLoss', getU64Decoder()], ['housePnl', getI64Decoder()], ['matrix', getArrayDecoder(getI64Decoder(), { size: 39 })], ['slots', getArrayDecoder(getSlotDecoder(), { size: 18 })]]);
+    return getStructDecoder([['discriminator', fixDecoderSize(getBytesDecoder(), 8)], ['matchId', getU64Decoder()], ['kickoff', getI64Decoder()], ['status', getU8Decoder()], ['homeScore', getU8Decoder()], ['awayScore', getU8Decoder()], ['bump', getU8Decoder()], ['betCount', getU32Decoder()], ['oddsUpdatedAt', getI64Decoder()], ['totalStake', getU64Decoder()], ['parlayStake', getU64Decoder()], ['maxLoss', getU64Decoder()], ['housePnl', getI64Decoder()], ['matrix', getArrayDecoder(getI64Decoder(), { size: 39 })], ['slots', getArrayDecoder(getSlotDecoder(), { size: 18 })], ['parlayLiability', getU64Decoder()]]);
 }
 
 /** Gets the codec for {@link Market} account data. */
@@ -77,5 +87,5 @@ export async function fetchAllMaybeMarket(
 }
 
 export function getMarketSize(): number {
-  return 888;
+  return 896;
 }

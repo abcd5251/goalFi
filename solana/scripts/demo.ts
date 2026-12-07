@@ -7,11 +7,16 @@
 //   4. a 3-leg parlay is risk-sliced across three matches
 //   5. the oracle settles; the keeper crank pays winners; NAV / reserve move accordingly
 //   6. the LP exits paying the utilisation-driven fee
+//   7. Proof of Solvency on the whole book (every invariant recomputed from raw accounts)
+// Along the way: the bet-slip simulation agrees with the program, a closed market cannot be
+// reopened by moving kickoff later (KickoffLocked), and a parlay's liability stays locked after
+// its first leg settles (parlay carry) until the parlay itself resolves.
 import { generateKeyPairSigner, lamports } from "@solana/kit";
 import { getTransferSolInstruction } from "@solana-program/system";
 import { loadSigner, makeClient } from "./env";
 import * as sdk from "../../goalfi-frontend/src/solana/sdk";
-import { maxLoss } from "../../goalfi-frontend/src/solana/risk";
+import { maxLoss, parlaySlices } from "../../goalfi-frontend/src/solana/risk";
+import { verifySolvency } from "../../goalfi-frontend/src/solana/solvency";
 
 const U = 1_000_000n;
 const deployer = await loadSigner("deployer");
@@ -69,11 +74,16 @@ markets.unshift(...markets.splice(markets.indexOf(markets.reduce((a, b) => (skew
 const m1 = markets[0].data;
 
 console.log(`\n② singles on match ${m1.matchId}: home @${odds(m1, 0) / 1000}, then away @${odds(m1, 2) / 1000}`);
+// the bet slip's "program check": simulate the exact transaction first (no signature, nothing sent)
+const homeSel = { matchId: m1.matchId, marketType: 0, selectionIndex: 0, line: 0, minOdds: odds(m1, 0) };
+const simHome = await sdk.simulatePlaceBet(rpc, bettor.address, [homeSel], 100n * U);
+ok(simHome.ok, `simulated home bet accepted by the program before signing${simHome.ok ? ` (worst case ${sdk.formatUsdc(simHome.maxLossBefore)} -> ${sdk.formatUsdc(simHome.maxLossAfter)})` : ""}`);
 await B.sendTransaction(
   (await sdk.placeBetIxs(bettor, { matchId: m1.matchId, marketType: 0, selectionIndex: 0, line: 0, minOdds: odds(m1, 0) }, 100n * U)).instructions,
 );
 const after1 = (await sdk.fetchMarket(rpc, m1.matchId))!;
 ok(after1.maxLoss > 0n, `home bet booked: match worst-case loss ${sdk.formatUsdc(after1.maxLoss)} USDC`);
+ok(simHome.ok && simHome.maxLossAfter === after1.maxLoss, "simulation predicted the booked worst case exactly");
 const awayStake = (100n * BigInt(odds(m1, 0))) / BigInt(odds(m1, 2));
 await B.sendTransaction(
   (await sdk.placeBetIxs(bettor, { matchId: m1.matchId, marketType: 0, selectionIndex: 2, line: 0, minOdds: odds(m1, 2) }, awayStake * U)).instructions,
@@ -108,6 +118,9 @@ const whale = await generateKeyPairSigner();
 await admin.sendTransaction([getTransferSolInstruction({ source: deployer, destination: whale.address, amount: lamports(200_000_000n) })]);
 const W = makeClient(whale);
 for (let i = 0; i < 8; i++) await W.sendTransaction([...(await sdk.faucetIxs(whale)), ...(await sdk.faucetIxs(whale)), ...(await sdk.faucetIxs(whale))]);
+const whaleSel = { matchId: m1.matchId, marketType: 0, selectionIndex: 1, line: 0, minOdds: odds(m1, 1) };
+const simWhale = await sdk.simulatePlaceBet(rpc, whale.address, [whaleSel], 20_000n * U);
+ok(!simWhale.ok && simWhale.code === 6014, `simulation refuses the oversized bet before signing (${simWhale.ok ? "accepted?!" : simWhale.code})`);
 let refusedCode: number | null = null;
 try {
   await W.sendTransaction(
@@ -143,9 +156,34 @@ const nowS = BigInt(Math.floor(Date.now() / 1000));
 for (const m of markets) {
   await O.sendTransaction([await sdk.getUpdateOddsInstructionAsync({ oracle, market: m.address, prices: [], status: 1, kickoff: nowS - 5n })]);
 }
+// oracle guardrail: once betting has closed, kickoff can only move earlier, so the market can't be reopened
+let reopen: number | null = null;
+try {
+  await O.sendTransaction([await sdk.getUpdateOddsInstructionAsync({ oracle, market: markets[1].address, prices: [], status: 0, kickoff: nowS + 3_600n })]);
+} catch (e) {
+  reopen = sdk.programErrorCode(e);
+}
+ok(reopen === 6021, `moving kickoff later after close is refused on-chain (KickoffLocked ${reopen})`);
 await O.sendTransaction([await sdk.getSettleMarketInstructionAsync({ oracle, vaultToken, market: await sdk.marketAddress(m1.matchId), home: 2, away: 1 })]);
-for (const m of markets.slice(1, 4)) {
+// parlay carry: settle the parlay's first leg while the other two are still open
+const slices = parlaySlices(pBet.data.stake, pBet.data.payout, pBet.data.legs.slice(0, 3).map((l) => BigInt(l.odds)));
+const carryBefore = (await sdk.fetchVaultState(rpc))!.vault.parlayCarry;
+await O.sendTransaction([await sdk.getSettleMarketInstructionAsync({ oracle, vaultToken, market: markets[1].address, home: 1, away: 0 })]);
+const carryAfter = (await sdk.fetchVaultState(rpc))!.vault.parlayCarry;
+ok(
+  carryAfter - carryBefore === slices[0].liability,
+  `first leg settled: the parlay's ${sdk.formatUsdc(slices[0].liability)} USDC slice stays locked (parlay carry ${sdk.formatUsdc(carryBefore)} -> ${sdk.formatUsdc(carryAfter)})`,
+);
+for (const m of markets.slice(2, 4)) {
   await O.sendTransaction([await sdk.getSettleMarketInstructionAsync({ oracle, vaultToken, market: m.address, home: 1, away: 0 })]);
+}
+{
+  const v = (await sdk.fetchVaultState(rpc))!.vault;
+  const p = (await sdk.fetchBetsByOwner(rpc, bettor.address)).find((b) => b.address === parlay.bet)!;
+  if (p.data.status === 0) {
+    const total = slices.reduce((a, x) => a + x.liability, 0n);
+    ok(v.parlayCarry >= total, `all legs final, parlay not yet resolved: its full ${sdk.formatUsdc(total)} USDC liability is still locked`);
+  } else console.log("  (keeper already resolved the parlay)");
 }
 const bets = await sdk.fetchBetsByOwner(rpc, bettor.address);
 for (const b of bets) {
@@ -161,6 +199,11 @@ const settled = await sdk.fetchBetsByOwner(rpc, bettor.address);
 for (const b of settled) console.log(`  bet ${b.address.slice(0, 6)}… ${b.data.kind ? "parlay" : "single"} -> ${sdk.BET_STATUS[b.data.status]} paid ${sdk.formatUsdc(b.data.paid)}`);
 ok(after > before, `winnings paid to the bettor: +${sdk.formatUsdc(after - before)} USDC`);
 ok(settled.every((b) => b.data.status !== 0), "every bet resolved");
+{
+  const v = (await sdk.fetchVaultState(rpc))!.vault;
+  const openParlays = (await sdk.fetchAllBets(rpc)).filter((b) => b.data.kind === 1 && b.data.status === 0);
+  console.log(`  parlay carry now ${sdk.formatUsdc(v.parlayCarry)} USDC (${openParlays.length} other open parlays in the book)`);
+}
 
 console.log("\n⑥ LP exit");
 const v2 = (await sdk.fetchVaultState(rpc))!;
@@ -169,5 +212,19 @@ const lpBefore = await sdk.fetchTokenBalance(rpc, lp.address, sdk.USDC_MINT);
 await L.sendTransaction(await sdk.withdrawIxs(lp, lpShares));
 const lpAfter = await sdk.fetchTokenBalance(rpc, lp.address, sdk.USDC_MINT);
 ok(lpAfter > lpBefore, `LP withdrew ${sdk.formatUsdc(lpAfter - lpBefore)} USDC (fee stays with remaining LPs)`);
+
+console.log("\n⑦ Proof of Solvency");
+{
+  const [st, mk, bt] = await Promise.all([sdk.fetchVaultState(rpc), sdk.fetchAllMarkets(rpc), sdk.fetchAllBets(rpc)]);
+  const r = verifySolvency({
+    vault: st!.vault,
+    balance: st!.balance,
+    shareSupply: st!.shareSupply,
+    markets: mk.map((m) => ({ address: String(m.address), data: m.data })),
+    bets: bt.map((b) => ({ address: String(b.address), data: b.data })),
+  });
+  for (const c of r.checks.filter((c) => !c.pass)) console.log(`  ✗ ${c.label}: expected ${c.expected}, actual ${c.actual}`);
+  ok(r.ok, `${r.passed}/${r.total} invariants hold, including parlay carry`);
+}
 console.log("\nALL GOOD ✅");
 process.exit(0);

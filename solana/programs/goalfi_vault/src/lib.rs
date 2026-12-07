@@ -26,7 +26,6 @@ pub const BET_SEED: &[u8] = b"bet";
 
 pub const SLOTS: usize = 18;
 pub const MAX_LEGS: usize = 5;
-pub const CLOSE_BEFORE_KICKOFF: i64 = 60;
 /// Bounds for the admin-set price staleness window (seconds).
 pub const MIN_ODDS_AGE: i64 = 60;
 pub const MAX_ODDS_AGE: i64 = 3_600;
@@ -217,6 +216,10 @@ pub mod goalfi_vault {
         let m = &mut ctx.accounts.market;
         require!(m.status == STATUS_OPEN || m.status == STATUS_SUSPENDED, GoalFiError::MarketFinal);
         require!(status == STATUS_OPEN || status == STATUS_SUSPENDED, GoalFiError::InvalidParam);
+        let now = Clock::get()?.unix_timestamp;
+        // Once betting has closed (60 s before kickoff), the oracle may not move kickoff later:
+        // that would reopen betting after the real kickoff. Moving it earlier only closes sooner.
+        require!(kickoff_change_allowed(now, m.kickoff, kickoff), GoalFiError::KickoffLocked);
         for s in m.slots.iter_mut() {
             s.odds = 0;
         }
@@ -237,7 +240,7 @@ pub mod goalfi_vault {
         }
         m.status = status;
         m.kickoff = kickoff;
-        m.odds_updated_at = Clock::get()?.unix_timestamp;
+        m.odds_updated_at = now;
         Ok(())
     }
 
@@ -262,7 +265,9 @@ pub mod goalfi_vault {
         m.max_loss = 0;
         let total_stake = m.total_stake;
         let match_id = m.match_id;
+        let carry = m.parlay_liability;
         let cover = ctx.accounts.vault.book_settlement(ctx.accounts.vault_token.amount, total_stake, owed, released, pnl);
+        ctx.accounts.vault.carry_parlay_liability(carry);
         emit!(MarketSettled { match_id, home, away, house_pnl: pnl, reserve_cover: cover, voided: false });
         Ok(())
     }
@@ -277,7 +282,9 @@ pub mod goalfi_vault {
         m.max_loss = 0;
         let total_stake = m.total_stake;
         let match_id = m.match_id;
+        let carry = m.parlay_liability;
         ctx.accounts.vault.book_settlement(ctx.accounts.vault_token.amount, total_stake, total_stake, released, 0);
+        ctx.accounts.vault.carry_parlay_liability(carry);
         emit!(MarketSettled { match_id, home: 0, away: 0, house_pnl: 0, reserve_cover: 0, voided: true });
         Ok(())
     }
@@ -441,6 +448,7 @@ pub mod goalfi_vault {
             locked = locked.saturating_sub(old_loss) + new_loss;
             m.max_loss = new_loss;
             m.parlay_stake += stake;
+            m.parlay_liability += slices[i].1;
             m.bet_count += 1;
             leg_out[i] = Leg {
                 market: m.key(),
@@ -579,10 +587,18 @@ pub mod goalfi_vault {
             )?;
         }
         let stake = b.stake;
+        // Every leg's market is final, so every leg's liability slice was carried into
+        // `parlay_carry` when that market settled or was voided: release all of it now.
+        let mut leg_odds = [0u64; MAX_LEGS];
+        for i in 0..n {
+            leg_odds[i] = b.legs[i].odds as u64;
+        }
+        let carried = parlay_liability_total(stake, b.payout, &leg_odds[..n]);
         let balance_before = ctx.accounts.vault_token.amount;
         let pnl = stake as i64 - amount as i64;
         // The payout already left the vault token account; book against the pre-transfer balance.
         ctx.accounts.vault.book_settlement(balance_before, stake, amount, 0, pnl);
+        ctx.accounts.vault.release_parlay_liability(carried);
         let v = &mut ctx.accounts.vault;
         v.unclaimed = v.unclaimed.saturating_sub(amount);
         let b = &mut ctx.accounts.bet;
@@ -634,6 +650,11 @@ pub struct Vault {
     pub realized_pnl: i64,
     pub reserve_covered: u64,
     pub exit_fees: u64,
+    /// Liability of open parlays whose leg markets are already final. A parlay's per-leg slice sits
+    /// inside that match's `max_loss` while the match is open; when the match settles the slice moves
+    /// here (still counted in `locked`) until the parlay itself resolves. Invariant:
+    /// `locked == sum(open markets' max_loss) + parlay_carry`.
+    pub parlay_carry: u64,
 }
 
 impl Vault {
@@ -662,6 +683,19 @@ impl Vault {
             self.reserve_covered += cover;
         }
         cover
+    }
+
+    /// A match went final: keep its parlay liability slices locked until those parlays resolve.
+    pub fn carry_parlay_liability(&mut self, amount: u64) {
+        self.locked += amount;
+        self.parlay_carry += amount;
+    }
+
+    /// A parlay resolved: release the liability carried for it.
+    pub fn release_parlay_liability(&mut self, amount: u64) {
+        let a = amount.min(self.parlay_carry);
+        self.parlay_carry -= a;
+        self.locked = self.locked.saturating_sub(a);
     }
 }
 
@@ -696,6 +730,9 @@ pub struct Market {
     pub house_pnl: i64,
     pub matrix: [i64; 39],
     pub slots: [Slot; 18],
+    /// Sum of the liability slices every parlay booked on this match (never reduced). Carried into
+    /// `Vault::parlay_carry` when the match goes final.
+    pub parlay_liability: u64,
 }
 
 impl Market {
@@ -1052,4 +1089,161 @@ pub enum GoalFiError {
     AlreadyClaimed,
     #[msg("The match has not started yet, so it cannot be settled (void is still allowed)")]
     MarketNotStarted,
+    #[msg("Betting has closed: kickoff can no longer be moved later")]
+    KickoffLocked,
+}
+
+#[cfg(test)]
+mod book_tests {
+    //! Book-level model of the parlay carry (TEST_REPORT finding 2): markets settle one by one in random
+    //! order while parlays stay open. Uses the same `Vault` methods and math the instructions call.
+    use super::*;
+
+    fn vault() -> Vault {
+        Vault {
+            authority: Pubkey::default(),
+            oracle: Pubkey::default(),
+            usdc_mint: Pubkey::default(),
+            share_mint: Pubkey::default(),
+            vault_token: Pubkey::default(),
+            bump: 0,
+            paused: false,
+            faucet_enabled: false,
+            reserve_share_bps: 4_000,
+            max_odds_age: 300,
+            open_stakes: 0,
+            unclaimed: 0,
+            locked: 0,
+            reserve: 0,
+            total_volume: 0,
+            total_bets: 0,
+            settled_markets: 0,
+            realized_pnl: 0,
+            reserve_covered: 0,
+            exit_fees: 0,
+            parlay_carry: 0,
+        }
+    }
+
+    struct M {
+        matrix: [i64; STATES],
+        max_loss: u64,
+        parlay_liability: u64,
+        final_: bool,
+    }
+    struct P {
+        stake: u64,
+        payout: u64,
+        legs: Vec<(usize, u64)>,
+        open: bool,
+    }
+
+    struct Rng(u64);
+    impl Rng {
+        fn next(&mut self) -> u64 {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            self.0
+        }
+        fn range(&mut self, lo: u64, hi: u64) -> u64 {
+            lo + self.next() % (hi - lo)
+        }
+    }
+
+    fn check(v: &Vault, ms: &[M], ps: &[P]) {
+        let open_loss: u64 = ms.iter().filter(|m| !m.final_).map(|m| m.max_loss).sum();
+        assert_eq!(v.locked, open_loss + v.parlay_carry, "locked == open max_loss + carry");
+        let mut expect_carry = 0;
+        for p in ps.iter().filter(|p| p.open) {
+            let odds: Vec<u64> = p.legs.iter().map(|l| l.1).collect();
+            let mut sl = [(0u64, 0u64); MAX_LEGS];
+            parlay_slices(p.stake, p.payout, &odds, &mut sl[..odds.len()]);
+            for (i, (mi, _)) in p.legs.iter().enumerate() {
+                if ms[*mi].final_ {
+                    expect_carry += sl[i].1;
+                }
+            }
+        }
+        assert_eq!(v.parlay_carry, expect_carry, "carry == final legs' slices of open parlays");
+    }
+
+    #[test]
+    fn prop_parlay_liability_stays_locked_until_the_parlay_resolves() {
+        let mut r = Rng(0x5EED_CAFE);
+        for _ in 0..400 {
+            let n_markets = r.range(2, 7) as usize;
+            let mut ms: Vec<M> = (0..n_markets).map(|_| M { matrix: [0; STATES], max_loss: 0, parlay_liability: 0, final_: false }).collect();
+            let mut ps: Vec<P> = vec![];
+            let mut v = vault();
+            for _ in 0..r.range(1, 25) {
+                if r.range(0, 3) == 0 || n_markets < 2 {
+                    // single
+                    let mi = r.range(0, n_markets as u64) as usize;
+                    let sel = r.range(0, 3) as u8;
+                    let stake = r.range(10_000, 100 * USDC_UNIT);
+                    let payout = payout_for(stake, r.range(1_100, 6_000));
+                    let m = &mut ms[mi];
+                    let old = m.max_loss;
+                    let (_, new, _, _) = book_single(&mut m.matrix, win_mask(MARKET_1X2, sel, 0), stake, payout, u64::MAX);
+                    m.max_loss = new;
+                    v.locked = v.locked.saturating_sub(old) + new;
+                } else {
+                    // parlay over distinct markets (as place_parlay requires)
+                    let n = (r.range(2, 6) as usize).min(n_markets);
+                    let mut idx: Vec<usize> = (0..n_markets).collect();
+                    for i in 0..n {
+                        let j = i + r.range(0, (n_markets - i) as u64) as usize;
+                        idx.swap(i, j);
+                    }
+                    let legs: Vec<(usize, u64)> = idx[..n].iter().map(|&mi| (mi, r.range(1_100, 4_000))).collect();
+                    let odds: Vec<u64> = legs.iter().map(|l| l.1).collect();
+                    let stake = r.range(10_000, 20 * USDC_UNIT);
+                    let payout = payout_for(stake, combined_odds(&odds));
+                    let mut sl = [(0u64, 0u64); MAX_LEGS];
+                    parlay_slices(stake, payout, &odds, &mut sl[..n]);
+                    for (i, (mi, _)) in legs.iter().enumerate() {
+                        let m = &mut ms[*mi];
+                        let old = m.max_loss;
+                        apply_to_matrix(&mut m.matrix, win_mask(MARKET_1X2, (i % 3) as u8, 0), sl[i].0, sl[i].1);
+                        m.max_loss = max_loss(&m.matrix);
+                        m.parlay_liability += sl[i].1;
+                        v.locked = v.locked.saturating_sub(old) + m.max_loss;
+                    }
+                    ps.push(P { stake, payout, legs, open: true });
+                }
+                check(&v, &ms, &ps);
+            }
+            // settle markets in random order (settle_market / void_market path)
+            let mut order: Vec<usize> = (0..n_markets).collect();
+            for i in 0..n_markets {
+                let j = i + r.range(0, (n_markets - i) as u64) as usize;
+                order.swap(i, j);
+            }
+            for mi in order {
+                let m = &mut ms[mi];
+                let (released, carry) = (m.max_loss, m.parlay_liability);
+                m.max_loss = 0;
+                m.final_ = true;
+                v.locked = v.locked.saturating_sub(released);
+                v.carry_parlay_liability(carry);
+                check(&v, &ms, &ps);
+                // a parlay with every leg final but not yet resolved still has its whole liability locked
+                for p in ps.iter().filter(|p| p.open && p.legs.iter().all(|(mi, _)| ms[*mi].final_)) {
+                    let odds: Vec<u64> = p.legs.iter().map(|l| l.1).collect();
+                    assert!(v.locked >= parlay_liability_total(p.stake, p.payout, &odds));
+                }
+            }
+            let carried: u64 = ps.iter().map(|p| parlay_liability_total(p.stake, p.payout, &p.legs.iter().map(|l| l.1).collect::<Vec<_>>())).sum();
+            assert_eq!(v.locked, carried, "all markets final: only open parlays' liability is locked");
+            // settle_parlay path
+            for i in 0..ps.len() {
+                let odds: Vec<u64> = ps[i].legs.iter().map(|l| l.1).collect();
+                v.release_parlay_liability(parlay_liability_total(ps[i].stake, ps[i].payout, &odds));
+                ps[i].open = false;
+                check(&v, &ms, &ps);
+            }
+            assert_eq!((v.locked, v.parlay_carry), (0, 0));
+        }
+    }
 }

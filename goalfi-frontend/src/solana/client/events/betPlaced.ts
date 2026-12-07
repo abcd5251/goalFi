@@ -6,24 +6,32 @@
  * @see https://github.com/codama-idl/codama
  */
 
-import { combineCodec, containsBytes, fixEncoderSize, getAddressDecoder, getAddressEncoder, getBytesEncoder, getConstantDecoder, getConstantEncoder, getHiddenPrefixDecoder, getHiddenPrefixEncoder, getI32Decoder, getI32Encoder, getStructDecoder, getStructEncoder, getU64Decoder, getU64Encoder, getU8Decoder, getU8Encoder, type Address, type FixedSizeCodec, type FixedSizeDecoder, type FixedSizeEncoder, type HasAddress, type ReadonlyUint8Array } from '@solana/kit';
+import { combineCodec, containsBytes, fixEncoderSize, getAddressDecoder, getAddressEncoder, getBytesEncoder, getConstantDecoder, getConstantEncoder, getHiddenPrefixDecoder, getHiddenPrefixEncoder, getI32Decoder, getI32Encoder, getStructDecoder, getStructEncoder, getU16Decoder, getU16Encoder, getU64Decoder, getU64Encoder, getU8Decoder, getU8Encoder, type Address, type FixedSizeCodec, type FixedSizeDecoder, type FixedSizeEncoder, type HasAddress, type ReadonlyUint8Array } from '@solana/kit';
 
 export const BET_PLACED_EVENT_DISCRIMINATOR: ReadonlyUint8Array = new Uint8Array([88, 88, 145, 226, 126, 206, 32, 0]);
 
 export function getBetPlacedEventDiscriminatorBytes(): ReadonlyUint8Array { return fixEncoderSize(getBytesEncoder(), 8).encode(BET_PLACED_EVENT_DISCRIMINATOR); }
 
-export type BetPlacedEvent = { user: Address; bet: Address; matchId: bigint; marketType: number; selection: number; line: number; stake: bigint; odds: bigint; matchMaxLoss: bigint; redLine: bigint;  };
+export type BetPlacedEvent = { user: Address; bet: Address; matchId: bigint; marketType: number; selection: number; line: number; stake: bigint; odds: bigint; 
+/** Match worst-case loss before / after this bet, and the red line at that moment. */
+maxLossBefore: bigint; maxLossAfter: bigint; redLine: bigint; 
+/** Netting rebate granted on the profit part (bps) and the final booked payout. */
+rebateBps: number; payout: bigint;  };
 
-export type BetPlacedEventArgs = { user: Address | HasAddress; bet: Address | HasAddress; matchId: number | bigint; marketType: number; selection: number; line: number; stake: number | bigint; odds: number | bigint; matchMaxLoss: number | bigint; redLine: number | bigint;  };
+export type BetPlacedEventArgs = { user: Address | HasAddress; bet: Address | HasAddress; matchId: number | bigint; marketType: number; selection: number; line: number; stake: number | bigint; odds: number | bigint; 
+/** Match worst-case loss before / after this bet, and the red line at that moment. */
+maxLossBefore: number | bigint; maxLossAfter: number | bigint; redLine: number | bigint; 
+/** Netting rebate granted on the profit part (bps) and the final booked payout. */
+rebateBps: number; payout: number | bigint;  };
 
 /** Gets the encoder for {@link BetPlacedEventArgs} event data. */
 export function getBetPlacedEventEncoder(): FixedSizeEncoder<BetPlacedEventArgs> {
-    return getHiddenPrefixEncoder(getStructEncoder([['user', getAddressEncoder()], ['bet', getAddressEncoder()], ['matchId', getU64Encoder()], ['marketType', getU8Encoder()], ['selection', getU8Encoder()], ['line', getI32Encoder()], ['stake', getU64Encoder()], ['odds', getU64Encoder()], ['matchMaxLoss', getU64Encoder()], ['redLine', getU64Encoder()]]), [getConstantEncoder(BET_PLACED_EVENT_DISCRIMINATOR)]);
+    return getHiddenPrefixEncoder(getStructEncoder([['user', getAddressEncoder()], ['bet', getAddressEncoder()], ['matchId', getU64Encoder()], ['marketType', getU8Encoder()], ['selection', getU8Encoder()], ['line', getI32Encoder()], ['stake', getU64Encoder()], ['odds', getU64Encoder()], ['maxLossBefore', getU64Encoder()], ['maxLossAfter', getU64Encoder()], ['redLine', getU64Encoder()], ['rebateBps', getU16Encoder()], ['payout', getU64Encoder()]]), [getConstantEncoder(BET_PLACED_EVENT_DISCRIMINATOR)]);
 }
 
 /** Gets the decoder for {@link BetPlacedEvent} event data. */
 export function getBetPlacedEventDecoder(): FixedSizeDecoder<BetPlacedEvent> {
-    return getHiddenPrefixDecoder(getStructDecoder([['user', getAddressDecoder()], ['bet', getAddressDecoder()], ['matchId', getU64Decoder()], ['marketType', getU8Decoder()], ['selection', getU8Decoder()], ['line', getI32Decoder()], ['stake', getU64Decoder()], ['odds', getU64Decoder()], ['matchMaxLoss', getU64Decoder()], ['redLine', getU64Decoder()]]), [getConstantDecoder(BET_PLACED_EVENT_DISCRIMINATOR)]);
+    return getHiddenPrefixDecoder(getStructDecoder([['user', getAddressDecoder()], ['bet', getAddressDecoder()], ['matchId', getU64Decoder()], ['marketType', getU8Decoder()], ['selection', getU8Decoder()], ['line', getI32Decoder()], ['stake', getU64Decoder()], ['odds', getU64Decoder()], ['maxLossBefore', getU64Decoder()], ['maxLossAfter', getU64Decoder()], ['redLine', getU64Decoder()], ['rebateBps', getU16Decoder()], ['payout', getU64Decoder()]]), [getConstantDecoder(BET_PLACED_EVENT_DISCRIMINATOR)]);
 }
 
 /** Gets the codec for {@link BetPlacedEvent} event data. */

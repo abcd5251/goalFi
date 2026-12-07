@@ -1157,7 +1157,10 @@ const BetConfirmationFlow = () => {
       placedSignatures.set(String(bet), signature);
       const previewNow = riskPreviewRef.current;
       const firstLeg = previewNow.status === "ready" ? previewNow.decision.legs[0] : undefined;
-      if (firstLeg) placedWorstCase.set(String(bet), { before: firstLeg.oldLoss, after: firstLeg.newLoss });
+      const simmed = previewNow.status === "ready" && previewNow.sim?.status === "done" && !previewNow.sim.stale ? previewNow.sim.result : null;
+      // prefer the program's own simulated numbers (singles: this match; parlays report a sum over legs)
+      if (!isParlay && simmed?.ok) placedWorstCase.set(String(bet), { before: simmed.maxLossBefore, after: simmed.maxLossAfter });
+      else if (firstLeg) placedWorstCase.set(String(bet), { before: firstLeg.oldLoss, after: firstLeg.newLoss });
 
       setTxSubmitted(true);
     } catch (e: unknown) {
