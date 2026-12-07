@@ -22,8 +22,10 @@ The hackathon flagship makes the on-chain risk book visible. Full write-up: [doc
 
 - **Risk Room** (`/risk`): the house's 39-state exposure matrix per match, read live from on-chain accounts, with the red line (TVL × α × λ), a netting metric ("capital freed vs. reserving every ticket's max payout separately", computed from on-chain bets, flow-bot bets included), a labelled what-if settlement through the loss waterfall (simulation), and a bet tape.
 - **On-chain netting rebate** ("the book prices its own risk"): when a single bet reduces a match's worst case, `place_bet` improves the payout on the profit part by up to +1.5% (`MAX_REBATE_BPS` = 150; 300 bps per 100% of the red line freed), clamped by headroom so `max_loss` can never rise; risk-adding bets and parlays get none; rounding favours the vault. `BetPlaced` / `ParlayPlaced` events now carry `max_loss_before`, `max_loss_after`, `red_line`, `rebate_bps` and `payout`. Also new: `settle_market` only after kickoff (error 6020), `max_odds_age` bounded to 60..3600 s, `reserve_share_bps <= 10000` at initialize. Details: [TEST_REPORT.md](docs/hackathon/TEST_REPORT.md).
-- **Proof of Solvency**: `goalfi-frontend/src/solana/solvency.ts` recomputes the book's invariants from raw accounts (every matrix replayed from every bet, locked = sum of worst cases, vault covers all obligations, NAV). Shown in the Risk Room panel and via `bun scripts/verify.ts` (104/104 on our localnet book). It checks consistency of on-chain state, not that the oracle is honest.
-- **Bet-slip risk preview**: before you sign, see how your bet moves the house's worst case and whether the program will accept it (a TypeScript mirror of the program's math, unit-tested; it includes the rebate and does not model the pause, market-status, kickoff-close or odds-age checks, so the program has the final say).
+- **Proof of Solvency**: `goalfi-frontend/src/solana/solvency.ts` recomputes the book's invariants from raw accounts (every matrix replayed from every bet, locked = sum of worst cases + carried parlay liability, vault covers all obligations, NAV). Shown in the Risk Room panel and via `bun scripts/verify.ts` (104/104 on our localnet book). It checks consistency of on-chain state, not that the oracle is honest.
+- **Bet-slip risk preview with a program check**: before you sign, see how your bet moves the house's worst case. An instant TypeScript mirror of the program's math (unit-tested, rebate included) draws the grid, and the exact `place_bet` / `place_parlay` transaction is simulated against the live program as your wallet (`simulateTransaction`, no signature). The simulation is authoritative: it catches the pause, market-status, kickoff-close and odds-age checks the mirror cannot see, clears a mirror refusal made on a stale read, and reports the program's own payout and worst case from the `BetPlaced` event. Sign stays disabled while a fresh simulation refuses.
+- **Parlay liability stays locked until the parlay resolves** (closes TEST_REPORT finding 2): when a match settles, the liability slices of open parlays on it move into `Vault.parlay_carry` and stay in `locked` until `settle_parlay`. Freed capacity can no longer be reused against a live parlay.
+- **Oracle cannot reopen a closed market**: once betting closes (60 s before kickoff), `update_odds` may only move `kickoff` earlier (`KickoffLocked`, error 6021).
 - **Flow bot** (labelled "Simulated flow"): small bots place real test-USDC bets so the book is alive. See [solana/keeper/README.md](solana/keeper/README.md).
 
 ![Risk Room: live 39-state matrix, red line, what-if waterfall, capital efficiency](docs/hackathon/screenshots/after/risk-desktop.png)
@@ -34,7 +36,7 @@ The hackathon flagship makes the on-chain risk book visible. Full write-up: [doc
 
 ![Proof of Solvency: book invariants recomputed from raw accounts](docs/hackathon/screenshots/after/solvency-desktop.png)
 
-Screenshots are from localnet with test USDC. Tests at this commit: `cargo test` 22 passed, `bunx vitest run src/solana` 47 passed.
+Screenshots are from localnet with test USDC. Tests at this commit: `cargo test` 25 passed, `bunx vitest run src/solana` 50 passed, localnet `demo.ts` ALL GOOD (101/101 solvency invariants).
 
 ---
 
@@ -64,7 +66,7 @@ counts for each one, so judges can see that the data is live.
 ## 2. The DeFi design: the risk engine is on-chain
 
 The House Pool is not a simple "LPs pay winners" pool. The program enforces each of the
-mechanisms below. Pure integer math lives in `math.rs` (22 Rust tests, `cargo test`) and is mirrored in
+mechanisms below. Pure integer math lives in `math.rs` (25 Rust tests, `cargo test`) and is mirrored in
 TypeScript (`goalfi-frontend/src/solana/risk.ts`; 47 vitest tests in `src/solana`, including `solvency.test.ts`). `demo.ts` checks that the TS matrix max-loss equals the program's stored value; the bet preview was spot-checked against the chain by hand (see `docs/hackathon/E2E_LOCALNET.md`).
 
 **39-state exposure matrix per match.** Each `Market` account keeps the house P&L in 39 states:
@@ -109,7 +111,7 @@ cranks the payouts (`claim` is permissionless and always pays the bet owner).
 
 These rules are ported from GoalFi's own off-chain risk engine and backend (`math.rs` header names the sources): the logic was rewritten as integer-only Rust, and those repos are not part of this repository.
 
-**Limits, stated plainly.** The per-match red line caps each match's worst case, and `check_risk` additionally requires the book-wide `locked_after <= tvl` (`tvl = LP equity + reserve`) for any risk-increasing bet, so the sum of per-match worst cases cannot be pushed past TVL by new bets. Caveats: parlay liability is booked as slices in each leg's match and released when that leg's match settles while the parlay stays open (see `docs/hackathon/TEST_REPORT.md` finding 2), and the oracle key sets prices, kickoff and final scores (finding 3). The loss waterfall is applied per settlement event, not to cumulative drawdown.
+**Limits, stated plainly.** The per-match red line caps each match's worst case, and `check_risk` additionally requires the book-wide `locked_after <= tvl` (`tvl = LP equity + reserve`) for any risk-increasing bet, so the sum of per-match worst cases cannot be pushed past TVL by new bets. Parlay liability is booked as slices in each leg's match; when a leg's match settles its slice is carried in `parlay_carry` (still inside `locked`) until the parlay resolves, so outstanding parlay liability stays inside the cap (`docs/hackathon/TEST_REPORT.md` finding 2, fixed). Caveat: the oracle key sets prices and final scores, and can move `kickoff` earlier but not later once betting has closed (finding 3). The loss waterfall is applied per settlement event, not to cumulative drawdown.
 
 ## 3. Why Solana
 

@@ -13,8 +13,8 @@ Line numbers refer to the source after the fix.
 | # | Severity | Location | Description | Status |
 |---|----------|----------|-------------|--------|
 | 1 | High (for a fresh pool) | lib.rs `withdraw` ~L147-160, math.rs `withdraw_leaves_valid_supply` | First-depositor / share-inflation attack. An LP could burn down to 1 base unit of share supply, donate USDC directly to the vault token account (counted in `lp_equity`), and the next depositor's shares round down to about 1. In the unit-test model a 1,999 USDC depositor lost about 25% of their deposit to the attacker. | Fixed: a withdrawal may not leave a non-zero supply below 1 share (1e6 units). Interface unchanged. Tests: `inflation_attack_is_blocked_by_dust_guard`. Side effect: if total supply is under 1 share, only a full exit is allowed. |
-| 2 | High (economic) | lib.rs `settle_market` ~L253 / `void_market` ~L268, `settle_parlay` ~L571 | Parlay liability is locked per leg inside each match's `max_loss`, and released when THAT match settles, while the parlay stays open until its last leg settles. Freed capacity can be reused by new bets, so outstanding parlay liability can exceed TVL. A winning parlay is paid from the shared token account (other users' stakes and unclaimed winnings included). Mitigated by the 5% of TVL / 50k USDC parlay cap and by `unclaimed` accounting, but not eliminated. | Documented. A fix needs per-parlay lock tracking (new state or accounts), which changes the interface. |
-| 3 | Medium | lib.rs `update_odds` L210-236, `settle_market` L239, `void_market` L263 | Oracle trust. The oracle sets prices, can change `kickoff` and status at any time (it can reopen betting after the real kickoff by moving `kickoff`), and posts the final score unchecked. A compromised oracle key can settle any market with any score and drain the pool. | Documented (trust assumption). |
+| 2 | High (economic) | lib.rs `settle_market` ~L253 / `void_market` ~L268, `settle_parlay` ~L571 | Parlay liability is locked per leg inside each match's `max_loss`, and released when THAT match settles, while the parlay stays open until its last leg settles. Freed capacity can be reused by new bets, so outstanding parlay liability can exceed TVL. A winning parlay is paid from the shared token account (other users' stakes and unclaimed winnings included). Mitigated by the 5% of TVL / 50k USDC parlay cap and by `unclaimed` accounting, but not eliminated. | **Fixed** (see "Parlay carry and oracle kickoff lock" below). Each market records `parlay_liability` (Σ of the liability slices parlays booked on it); `settle_market` / `void_market` move it into `Vault.parlay_carry`, which stays inside `locked` until `settle_parlay` releases `parlay_liability_total(stake, payout, odds)`. Interface change: one new `u64` on `Market` and `Vault` (fresh deployment). Open parlays whose legs already lost stay locked until the keeper cranks them (conservative). |
+| 3 | Medium | lib.rs `update_odds` L210-236, `settle_market` L239, `void_market` L263 | Oracle trust. The oracle sets prices, can change `kickoff` and status at any time (it can reopen betting after the real kickoff by moving `kickoff`), and posts the final score unchecked. A compromised oracle key can settle any market with any score and drain the pool. | Partly fixed: once betting has closed, `update_odds` can only move `kickoff` earlier (`KickoffLocked` 6021), so the oracle cannot reopen a market after the real kickoff. Still a trust assumption: the oracle posts the final score unchecked and can move `kickoff` earlier to settle early. |
 | 4 | Medium | lib.rs `update_config` L68-84, `initialize` L53 | Admin can instantly rotate the oracle, pause deposits and withdrawals (LP funds are trapped while paused; claims still work), and set `max_odds_age` to any value (no bounds, so stale prices can be allowed). `initialize` does not require `reserve_share_bps <= 10000`; above 10000 the reserve takes more than 100% of profit from LPs. `update_config` does validate it. | Documented. |
 | 5 | Medium | lib.rs `deposit` / `withdraw` | Just-in-time LP: shares are priced at NAV that excludes the expected value of open positions, so an LP can enter right before a favourable settlement and leave after, paying only the 1% to 15% exit fee. | Documented. |
 | 6 | Low | math.rs `alpha_bps` L142 | Red line is not monotone in TVL above about 9M USDC (alpha steps from 10% to 5% just above 10M, so the limit halves). Monotone below that. | Documented; `red_line_cliff_above_10m_is_documented` pins the behaviour. Irrelevant at hackathon scale. |
@@ -38,7 +38,7 @@ Line numbers refer to the source after the fix.
 - Oracle/keeper is a single key: it controls prices, kickoff, status, and final scores. There is no dispute window, no multi-sig, no on-chain score proof.
 - Admin is a single key (pause, oracle rotation, odds age).
 - Demo faucet mints unlimited mock USDC; the vault holds no real value on devnet/localnet.
-- LP solvency relies on `locked` being an accurate worst-case, which finding 2 weakens for parlays.
+- LP solvency relies on `locked` being an accurate worst-case. Since the parlay carry (finding 2 fix) this includes parlay liability on already-settled legs; Proof of Solvency checks `locked = Σ open max_loss + parlay_carry` exactly.
 
 ## Test evidence
 Commands (from `solana/`):
@@ -103,3 +103,31 @@ Book-wide
 
 ✓ 104/104 invariants hold
 ```
+
+## Parlay carry and oracle kickoff lock (branch `hackathon/next-priorities`)
+
+1. **Parlay carry (finding 2).** `Market.parlay_liability` accumulates each parlay's liability slice (`parlay_slices`, `.1`). On `settle_market` / `void_market` the market's `max_loss` is released as before, and `Vault::carry_parlay_liability(parlay_liability)` adds the parlays' slices back into `locked` and into `Vault.parlay_carry`. `settle_parlay` can only run once every leg is final, so every leg's slice has been carried by then; it calls `Vault::release_parlay_liability(parlay_liability_total(..))`, recomputed from the ticket with the same flooring. Invariant: `locked == Σ open markets' max_loss + parlay_carry`.
+2. **Kickoff lock (finding 3, partial).** `update_odds` requires `kickoff_change_allowed(now, current, new)`: before close (`now < kickoff - 60`) any reschedule is allowed; after close only `new <= current`. New error `KickoffLocked` = 6021 (appended). The keeper only pushes boards for matches more than 120 s from kickoff, so it is unaffected.
+3. **Program check in the bet slip.** `sdk.simulatePlaceBet` builds the exact transaction with a no-op signer, simulates it with `sigVerify: false, replaceRecentBlockhash: true` and decodes the `BetPlaced` / `ParlayPlaced` event from the logs. `useRiskPreview` treats a fresh simulation as authoritative (blocks Sign on a GoalFi error, unblocks a stale mirror refusal) and falls back to the mirror when no wallet is connected or the simulation itself fails (no SOL, no USDC account).
+
+Tests: `cargo test` 25 passed. New: `parlay_liability_total_matches_slices` (2,000 random tickets), `kickoff_is_frozen_once_betting_closes`, and `book_tests::prop_parlay_liability_stays_locked_until_the_parlay_resolves` (400 random books: singles and 2-5 leg parlays over 2-6 markets, settled in random order; after every step `locked == open max_loss + carry`, carry equals the final legs' slices of open parlays, a parlay with every leg final keeps its full liability locked, and everything returns to 0 after the parlays resolve). Vitest `src/solana` 50 passed: `solvency.test.ts` +1 (the carry passes and the pre-fix release is caught by `book.parlayCarry` and `book.locked`; a wrong `parlay_liability` fails the market's aggregates) and `simulate.test.ts` (event decoding from simulation logs, error table). Whole frontend suite: 1,161 passed.
+
+Localnet (fresh validator, rebuilt `.so`, `setup.ts`, one keeper cycle, `demo.ts`):
+
+```
+  ✓ simulated home bet accepted by the program before signing (worst case 0.00 -> 137.00)
+  ✓ home bet booked: match worst-case loss 137.00 USDC
+  ✓ simulation predicted the booked worst case exactly
+  ✓ simulation refuses the oversized bet before signing (6014)
+  ✓ oversized draw bet refused on-chain (RedLineExceeded)
+  ✓ settling before kickoff is refused on-chain (program error 6020)
+  ✓ moving kickoff later after close is refused on-chain (KickoffLocked 6021)
+  ✓ first leg settled: the parlay's 10.87 USDC slice stays locked (parlay carry 0.00 -> 10.87)
+  ✓ all legs final, parlay not yet resolved: its full 20.14 USDC liability is still locked
+  ✓ every bet resolved
+  ✓ 101/101 invariants hold, including parlay carry
+ALL GOOD ✅
+```
+
+`bun scripts/verify.ts` afterwards: exit 0. Browser (headless Chromium, 1440x900, demo wallet): the confirm step shows "Program check: accepted. Simulated on-chain just now: payout 197.50 USDC, worst case 0.00 → 147.50" (`screenshots/after/program-check-accepted.png`). With the vault paused by the admin, the TS mirror still accepts, but the stake step shows "✕ Betting is paused" from the simulated program error 6000 (`screenshots/after/program-check-paused-desktop.png`).
+
