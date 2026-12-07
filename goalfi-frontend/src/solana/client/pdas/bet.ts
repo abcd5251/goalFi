@@ -14,7 +14,7 @@ nonce: number | bigint;
 };
 
 export async function findBetPda(seeds: BetSeeds, config: { programAddress?: Address | HasAddress | undefined } = {}): Promise<ProgramDerivedAddress> {
-  const { programAddress: programAddressInput = "3YGNQXegT7ALx2tnxqsPbeXmW1DfMcNvczhmPbQv7Fae" as Address<"3YGNQXegT7ALx2tnxqsPbeXmW1DfMcNvczhmPbQv7Fae"> } = config;
+  const { programAddress: programAddressInput = "GLfsKMYvcZy2bDsSJFJeaBRSGqa3Q8YhYAcC9LuxmRem" as Address<"GLfsKMYvcZy2bDsSJFJeaBRSGqa3Q8YhYAcC9LuxmRem"> } = config;
   const programAddress = typeof programAddressInput === 'string' ? programAddressInput : programAddressInput.address;
   return await getProgramDerivedAddress({ programAddress, seeds: [getBytesEncoder().encode(new Uint8Array([98, 101, 116])), getAddressEncoder().encode(seeds.user), getU64Encoder().encode(seeds.nonce)]});
 }

@@ -37,7 +37,7 @@ writeFileSync(
     {
       cluster: CLUSTER,
       rpcUrl: CLUSTER === "devnet" ? "https://api.devnet.solana.com" : RPC_URL,
-      programId: "3YGNQXegT7ALx2tnxqsPbeXmW1DfMcNvczhmPbQv7Fae",
+      programId: "GLfsKMYvcZy2bDsSJFJeaBRSGqa3Q8YhYAcC9LuxmRem",
       usdcMint,
       oracle: oracle.address,
     },

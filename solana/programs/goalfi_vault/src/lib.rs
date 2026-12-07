@@ -15,7 +15,7 @@ use anchor_spl::token::{self, Burn, Mint, MintTo, Token, TokenAccount, Transfer}
 pub mod math;
 use math::*;
 
-declare_id!("3YGNQXegT7ALx2tnxqsPbeXmW1DfMcNvczhmPbQv7Fae");
+declare_id!("GLfsKMYvcZy2bDsSJFJeaBRSGqa3Q8YhYAcC9LuxmRem");
 
 pub const VAULT_SEED: &[u8] = b"vault";
 pub const SHARES_SEED: &[u8] = b"shares";
