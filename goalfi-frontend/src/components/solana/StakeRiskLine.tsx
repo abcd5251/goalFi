@@ -13,6 +13,15 @@ export function StakeRiskLine({ state }: { state: RiskPreviewState }) {
 
   let tone = "text-[#00E676]";
   let text: string;
+  const fresh = state.sim?.status === "done" && !state.sim.stale ? state.sim.result : null;
+  if (decision.accepted && fresh && !fresh.ok && fresh.code !== null) {
+    // the program refuses for a reason the instant estimate cannot see (stale odds, closed market, pause)
+    return (
+      <p className="font-oxanium text-[12px] font-semibold leading-[18px] text-[#EA1955]" role="status" aria-live="polite" data-testid="stake-risk-line">
+        ✕ {fresh.message}
+      </p>
+    );
+  }
   if (!decision.accepted) {
     if (decision.error === ERR.AmountTooSmall || decision.error === ERR.InvalidOdds) return null;
     tone = "text-[#EA1955]";

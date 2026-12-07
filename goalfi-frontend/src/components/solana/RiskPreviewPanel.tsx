@@ -2,7 +2,8 @@ import { useState } from "react";
 import { CheckCircle, ShieldCheck, WarningOctagon, Gauge as GaugeIcon } from "@phosphor-icons/react";
 import { RiskMatrixHeatmap } from "@/components/solana/RiskMatrixHeatmap";
 import { usd } from "@/components/risk/format";
-import type { RiskPreviewState } from "@/hooks/useRiskPreview";
+import type { RiskPreviewState, SimState } from "@/hooks/useRiskPreview";
+import { ERROR_NAMES } from "@/solana/sdk";
 import { ERR, MIN_STAKE, alphaBps, lambdaBps, type LegRisk, type RiskVerdictKind } from "@/solana/risk";
 
 const ERROR_NAME: Record<number, string> = {
@@ -19,7 +20,7 @@ const mulPct = (bps: bigint) => `${Number(bps) / 100}%`;
 
 function Chip({ kind, usedPct, error }: { kind: RiskVerdictKind; usedPct: number; error: number | null }) {
   if (kind === "refused") {
-    const name = error !== null ? `${ERROR_NAME[error] ?? "Error"} ${error}` : "refused";
+    const name = error !== null ? `${ERROR_NAME[error] ?? ERROR_NAMES[error - 6000] ?? "Error"} ${error}` : "refused";
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-risk-loss/15 px-2 py-[3px] font-oxanium text-[11px] font-semibold text-risk-loss ring-1 ring-inset ring-risk-loss/40">
         <WarningOctagon size={13} weight="fill" aria-hidden />
@@ -69,6 +70,60 @@ function RedLineGauge({ leg, refused }: { leg: LegRisk; refused: boolean }) {
   );
 }
 
+/**
+ * The program's own answer: the exact transaction simulated against the live chain (no signature).
+ * Shown under the instant TS estimate; when they disagree the simulation wins.
+ */
+function ProgramCheck({ sim, mirrorAccepted }: { sim: SimState | null; mirrorAccepted: boolean }) {
+  const base = "mt-2 flex items-start gap-1.5 rounded-[8px] px-2 py-1.5 font-oxanium text-[11px] leading-[16px]";
+  if (!sim) {
+    return (
+      <p className={`${base} bg-risk-raised/60 text-muted-foreground`} data-testid="program-check" data-state="no-wallet">
+        Connect a wallet to also simulate this exact transaction against the program.
+      </p>
+    );
+  }
+  if (sim.status === "pending") {
+    return (
+      <p className={`${base} bg-risk-raised/60 text-muted-foreground`} data-testid="program-check" data-state="pending" aria-busy="true">
+        Simulating this transaction against the program…
+      </p>
+    );
+  }
+  const r = sim.result;
+  const dim = sim.stale ? " opacity-60" : "";
+  if (r.ok) {
+    return (
+      <p className={`${base} bg-primary/10 text-foreground${dim}`} data-testid="program-check" data-state="accepted" role="status">
+        <CheckCircle size={13} weight="fill" className="mt-[1px] shrink-0 text-primary" aria-hidden />
+        <span>
+          <span className="font-semibold text-primary">Program check: accepted.</span> Simulated on-chain just now: payout {usd(r.payout)} USDC
+          {r.rebateBps > 0 ? ` (rebate +${(r.rebateBps / 100).toFixed(2)}%)` : ""}, worst case {usd(r.maxLossBefore)} → {usd(r.maxLossAfter)}.
+          {!mirrorAccepted && " The estimate above used an older read; the program has the final say."}
+        </span>
+      </p>
+    );
+  }
+  if (r.code !== null) {
+    return (
+      <p className={`${base} bg-risk-loss/10 text-foreground${dim}`} data-testid="program-check" data-state="refused" data-code={r.code} role="alert">
+        <WarningOctagon size={13} weight="fill" className="mt-[1px] shrink-0 text-risk-loss" aria-hidden />
+        <span>
+          <span className="font-semibold text-risk-loss">
+            Program check: refused ({ERROR_NAMES[r.code - 6000] ?? "error"} {r.code}).
+          </span>{" "}
+          {r.message}.
+        </span>
+      </p>
+    );
+  }
+  return (
+    <p className={`${base} bg-risk-raised/60 text-muted-foreground${dim}`} data-testid="program-check" data-state="unavailable">
+      Couldn't simulate ({r.message}). The estimate above still applies; the program checks again when you sign.
+    </p>
+  );
+}
+
 export function RiskPreviewPanel({
   state,
   isParlay,
@@ -109,8 +164,11 @@ export function RiskPreviewPanel({
     );
   }
 
-  const { decision, legs, vault, maxStake, stake } = state;
-  const refused = !decision.accepted;
+  const { decision, legs, vault, maxStake, stake, sim } = state;
+  const fresh = sim?.status === "done" && !sim.stale ? sim.result : null;
+  // a fresh simulated refusal overrides an accepting estimate (the chip shows the program's code)
+  const simRefusal = fresh && !fresh.ok && fresh.code !== null ? fresh.code : null;
+  const refused = !decision.accepted || simRefusal !== null;
   // Which leg the grid shows: the one the player tapped, else the first refused leg, else the first.
   const firstRefused = decision.legs.findIndex((l) => !l.accepted);
   const f = Math.min(picked ?? Math.max(0, firstRefused), decision.legs.length - 1);
@@ -138,8 +196,9 @@ export function RiskPreviewPanel({
     <div className={shell} data-testid="risk-preview" data-verdict={decision.kind}>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
         {title}
-        <Chip kind={decision.kind} usedPct={headline.usedPct} error={decision.error} />
+        <Chip kind={refused ? "refused" : decision.kind} usedPct={headline.usedPct} error={decision.error ?? simRefusal} />
       </div>
+      <ProgramCheck sim={sim} mirrorAccepted={decision.accepted} />
 
       {isParlay && (
         <ul className="mb-3 flex flex-col gap-1" aria-label="Per-leg red-line checks">
@@ -209,7 +268,7 @@ export function RiskPreviewPanel({
         </div>
       )}
 
-      {refused && (
+      {!decision.accepted && (
         <div className="mt-3 rounded-[8px] bg-risk-loss/10 p-2.5 ring-1 ring-inset ring-risk-loss/30" role="alert">
           <p className="font-oxanium text-[12px] leading-[18px] text-foreground">
             {refusalText(decision.error, leg, decision.payout)}
