@@ -77,3 +77,29 @@ New on-chain behaviour written during the hackathon (program `goalfi_vault`, no 
 3. **Hardening.** `settle_market` requires `now >= kickoff` (new error `MarketNotStarted`, appended so existing codes are unchanged; `void_market` still allowed any time). `max_odds_age` must be within 60..=3600 s in `initialize` and `update_config`; `reserve_share_bps <= 10000` in `initialize` as well. `update_odds` kickoff movement is deliberately unchanged (oracle trust, see findings above).
 
 Tests: `cargo test` 22 passed (18 earlier + `rebate_vectors`, `rebate_zero_when_risk_added`, `rebate_hedge_gets_improved_payout`, `prop_rebate_never_increases_max_loss`: 1,500 random books, asserts a rebated bet never lifts `max_loss`, no rebate when risk is added, bps <= MAX, rounding). Frontend `src/solana/risk.test.ts` 36 passed (5 new, same vectors); `tsc -p tsconfig.app.json` clean. `solana/scripts/demo.ts` on a fresh localnet running the rebuilt `.so`: hedge bet booked at 237.32 vs 237.25 quoted, still reduces max_loss, risk-adding bet unrebated, pre-kickoff settle refused (error 6020), prints ALL GOOD.
+
+## Proof of Solvency
+
+Anyone can recompute the book's safety invariants from raw on-chain accounts, with no trust in our UI or keeper. One pure module (`goalfi-frontend/src/solana/solvency.ts`) backs three surfaces: the CLI `bun scripts/verify.ts [--rpc URL]` (in `solana/`), the Risk Room "Proof of solvency" panel (re-runs on every book refresh, screenshots `screenshots/after/solvency-{desktop,mobile}.png`) and 11 vitest cases on synthetic books (tampered cell, hidden bet, off-by-one `locked`, short vault, settled/voided payouts, missing account, NAV).
+
+Checks: per market (stored max_loss = maxLoss(matrix); matrix = exact replay of every single bet and parlay slice; stake and bet counters = tickets; utilisation vs today's red line, flagged not failed) and book-wide (no dangling tickets; locked = Σ recomputed worst cases; open_stakes; unclaimed; locked <= TVL; balance >= open_stakes + unclaimed + reserve; every-match-worst payouts <= balance; gUSDC NAV x supply = LP equity). Not checkable from accounts: the `reserve` ledger itself is taken as stated and only checked to be covered by the balance.
+
+Live localnet run (25 markets incl. sandbox, 48 bets, exit code 0, no program bug found):
+
+```
+GoalFi Proof of Solvency · http://127.0.0.1:8899 · slot 1666 · program 3YGNQXegT7ALx2tnxqsPbeXmW1DfMcNvczhmPbQv7Fae
+76 accounts read: 25 markets, 48 bets · vault 26,357.49 USDC · TVL 24,927.49 USDC · locked 1,685.28 USDC
+
+Book-wide
+✓ Every ticket points at a market account that was read
+✓ Locked capital equals the sum of every open match's worst case
+✓ Open stakes equal the stakes of unsettled tickets
+✓ Unclaimed payouts equal what settled winners are still owed
+✓ Locked capital fits inside the pool
+✓ The vault holds enough USDC to cover every obligation
+✓ Even if every match ends at its worst score, the vault can pay
+✓ gUSDC NAV × supply equals LP equity
+...
+
+✓ 104/104 invariants hold
+```

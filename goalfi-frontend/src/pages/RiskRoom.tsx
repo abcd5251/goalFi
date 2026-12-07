@@ -11,6 +11,7 @@ import { BetTape } from "@/components/risk/BetTape";
 import { CapitalEfficiencyPanel } from "@/components/risk/CapitalEfficiency";
 import { LiveBadge } from "@/components/risk/LiveBadge";
 import { MarketRail } from "@/components/risk/MarketRail";
+import { SolvencyPanel } from "@/components/risk/SolvencyPanel";
 import { ScoreGrid } from "@/components/risk/ScoreGrid";
 import { WhatIf } from "@/components/risk/WhatIf";
 import { shortTeam, usd } from "@/components/risk/format";
@@ -352,6 +353,9 @@ const RiskRoomPage = () => {
             <div className="grid min-w-0 content-start gap-4 lg:col-start-2 lg:grid-cols-2 xl:col-start-3 xl:grid-cols-1">
               <WhatIf market={current.data} vault={vault} selected={cell} home={info.home ?? "Home"} away={info.away ?? "Away"} />
               <CapitalEfficiencyPanel bets={bets} markets={markets} />
+              <div className="min-w-0 lg:col-span-2 xl:col-span-1">
+                <SolvencyPanel vault={vault} markets={book.rawMarkets} bets={book.rawBets} slot={book.slot} />
+              </div>
             </div>
             <div className="min-w-0 lg:col-start-2 xl:hidden">
               <BetTape bets={bets} fresh={book.freshBets} nowMs={nowMs} />

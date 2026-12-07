@@ -32,6 +32,9 @@ export interface RiskBook {
   vault: VaultState | null;
   markets: MarketRow[];
   bets: BetRow[];
+  /** Every Market / Bet account on the program, sandbox included: the solvency proof must see all exposure. */
+  rawMarkets: MarketRow[];
+  rawBets: BetRow[];
   slot: number | null;
   conn: Conn;
   loaded: boolean;
@@ -51,6 +54,8 @@ export function useRiskBook(): RiskBook {
   const [vault, setVault] = useState<VaultState | null>(null);
   const [markets, setMarkets] = useState<MarketRow[]>([]);
   const [bets, setBets] = useState<BetRow[]>([]);
+  const [rawMarkets, setRawMarkets] = useState<MarketRow[]>([]);
+  const [rawBets, setRawBets] = useState<BetRow[]>([]);
   const [slot, setSlot] = useState<number | null>(null);
   const [conn, setConn] = useState<Conn>("connecting");
   const [loaded, setLoaded] = useState(false);
@@ -132,6 +137,8 @@ export function useRiskBook(): RiskBook {
       setVault(v);
       setMarkets(real);
       setBets(realBets);
+      setRawMarkets(ms);
+      setRawBets(bs);
       setSlot(Number(s));
       setLoaded(true);
       setConn(wsUp.current ? "live" : "polling");
@@ -206,5 +213,5 @@ export function useRiskBook(): RiskBook {
     void runRef.current();
   }, []);
 
-  return { vault, markets, bets, slot, conn, loaded, retryIn, changes, freshBets, refresh };
+  return { vault, markets, bets, rawMarkets, rawBets, slot, conn, loaded, retryIn, changes, freshBets, refresh };
 }
