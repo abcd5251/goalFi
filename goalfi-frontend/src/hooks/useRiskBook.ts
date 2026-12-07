@@ -94,6 +94,9 @@ export function useRiskBook(): RiskBook {
       failures.current = 0;
       setRetryIn(null);
       const real = ms.filter((m) => !isSandboxMarket(m.data.matchId));
+      // Bets on e2e sandbox markets are hidden along with their markets (they would also trigger
+      // pointless fixture lookups for ids no API knows).
+      const realBets = bs.filter((b) => !b.data.legs.slice(0, b.data.legCount).some((l) => isSandboxMarket(l.matchId)));
 
       // Diff against the previous read so changed cells and new bets can be animated.
       const prev = prevMatrices.current;
@@ -116,7 +119,7 @@ export function useRiskBook(): RiskBook {
         setTimeout(() => alive.current && setChanges({}), CHANGE_TTL_MS);
       }
       const seen = knownBets.current;
-      const all = new Set(bs.map((b) => String(b.address)));
+      const all = new Set(realBets.map((b) => String(b.address)));
       if (seen) {
         const fresh = [...all].filter((a) => !seen.has(a));
         if (fresh.length) {
@@ -128,7 +131,7 @@ export function useRiskBook(): RiskBook {
 
       setVault(v);
       setMarkets(real);
-      setBets(bs);
+      setBets(realBets);
       setSlot(Number(s));
       setLoaded(true);
       setConn(wsUp.current ? "live" : "polling");

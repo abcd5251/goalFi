@@ -68,7 +68,13 @@ const RiskRoomPage = () => {
 
   const [pick, setPick] = useState<string | null>(null);
   const [cellSel, setCellSel] = useState<Record<string, number>>({});
-  const current = sorted.find((m) => m.address === pick) ?? sorted[0] ?? null;
+  // Deep link from the bet receipt: /risk?market=<matchId> selects that match until the user picks another.
+  const [linked] = useState(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("market")));
+  const current =
+    sorted.find((m) => m.address === pick) ??
+    (linked ? sorted.find((m) => String(m.data.matchId) === linked) : undefined) ??
+    sorted[0] ??
+    null;
   const worstIdx = current ? current.data.matrix.findIndex((v) => v === current.data.matrix.reduce((m, x) => (x < m ? x : m), 0n)) : -1;
   const hasWorst = current ? current.data.matrix.some((v) => v < 0n) : false;
   const cell = current ? cellSel[current.address] ?? (hasWorst ? worstIdx : null) : null;

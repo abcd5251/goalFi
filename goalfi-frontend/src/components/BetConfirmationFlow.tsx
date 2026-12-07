@@ -1066,11 +1066,6 @@ const BetConfirmationFlow = () => {
         }
       }
 
-      const isSmart = !!vaultSmartAccount;
-      if (!isSmart) {
-        console.warn("⚠️ No smart account detected — falling back to EOA for /sign-bet user");
-      }
-
       // Team-named selections ("FK Crvena Zvezda Win") only reveal which side was
       // picked when read against the match, so hand the encoder both team names.
       const encodedLeg = isParlay
@@ -1776,7 +1771,7 @@ const BetConfirmationFlow = () => {
               )}
             </button>
             <p className="text-center font-oxanium font-normal text-[12px] leading-[18px] text-[#9FBAD4] mt-[15px]">
-              Signing with your AA Wallet does not expose your private key
+              Your wallet signs locally; GoalFi never sees your private key
             </p>
           </div>
         </div>
