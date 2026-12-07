@@ -103,7 +103,7 @@ import { CaretLeftIcon, ClockCountdownIcon } from "@phosphor-icons/react";
 import type { Match } from "@/types/domain";
 
 const WALLET_MISMATCH_TEXT = `This order was prepared for a different wallet. Tap ${SEND_BUTTON} to sign again.`;
-const CHECK_SIGNER_COMMAND = "solana program show GLfsKMYvcZy2bDsSJFJeaBRSGqa3Q8YhYAcC9LuxmRem";
+const CHECK_SIGNER_COMMAND = "solana program show 3YGNQXegT7ALx2tnxqsPbeXmW1DfMcNvczhmPbQv7Fae";
 const CHECK_DOMAIN_COMMAND = CHECK_SIGNER_COMMAND;
 
 /** "Match Status" pill for the Bet Placed screen, off the fixture's live state. */

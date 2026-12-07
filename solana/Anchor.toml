@@ -5,10 +5,10 @@ resolution = true
 skip-lint = false
 
 [programs.localnet]
-goalfi_vault = "GLfsKMYvcZy2bDsSJFJeaBRSGqa3Q8YhYAcC9LuxmRem"
+goalfi_vault = "3YGNQXegT7ALx2tnxqsPbeXmW1DfMcNvczhmPbQv7Fae"
 
 [programs.devnet]
-goalfi_vault = "GLfsKMYvcZy2bDsSJFJeaBRSGqa3Q8YhYAcC9LuxmRem"
+goalfi_vault = "3YGNQXegT7ALx2tnxqsPbeXmW1DfMcNvczhmPbQv7Fae"
 
 [provider]
 cluster = "devnet"

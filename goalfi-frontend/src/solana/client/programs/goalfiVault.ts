@@ -12,7 +12,7 @@ import { getBetCodec, getMarketCodec, getVaultCodec, type Bet, type BetArgs, typ
 import { getClaimInstructionAsync, getCreateMarketInstructionAsync, getDepositInstructionAsync, getFaucetInstructionAsync, getInitializeInstructionAsync, getPlaceBetInstructionAsync, getPlaceParlayInstructionAsync, getSettleMarketInstructionAsync, getSettleParlayInstructionAsync, getUpdateConfigInstructionAsync, getUpdateOddsInstructionAsync, getVoidMarketInstructionAsync, getWithdrawInstructionAsync, parseClaimInstruction, parseCreateMarketInstruction, parseDepositInstruction, parseFaucetInstruction, parseInitializeInstruction, parsePlaceBetInstruction, parsePlaceParlayInstruction, parseSettleMarketInstruction, parseSettleParlayInstruction, parseUpdateConfigInstruction, parseUpdateOddsInstruction, parseVoidMarketInstruction, parseWithdrawInstruction, type ClaimAsyncInput, type CreateMarketAsyncInput, type DepositAsyncInput, type FaucetAsyncInput, type InitializeAsyncInput, type ParsedClaimInstruction, type ParsedCreateMarketInstruction, type ParsedDepositInstruction, type ParsedFaucetInstruction, type ParsedInitializeInstruction, type ParsedPlaceBetInstruction, type ParsedPlaceParlayInstruction, type ParsedSettleMarketInstruction, type ParsedSettleParlayInstruction, type ParsedUpdateConfigInstruction, type ParsedUpdateOddsInstruction, type ParsedVoidMarketInstruction, type ParsedWithdrawInstruction, type PlaceBetAsyncInput, type PlaceParlayAsyncInput, type SettleMarketAsyncInput, type SettleParlayAsyncInput, type UpdateConfigAsyncInput, type UpdateOddsAsyncInput, type VoidMarketAsyncInput, type WithdrawAsyncInput } from '../instructions';
 import { findBetPda, findFaucetAuthorityPda, findMarketPda, findShareMintPda, findVaultPda, findVaultTokenPda } from '../pdas';
 
-export const GOALFI_VAULT_PROGRAM_ADDRESS = "GLfsKMYvcZy2bDsSJFJeaBRSGqa3Q8YhYAcC9LuxmRem" as Address<"GLfsKMYvcZy2bDsSJFJeaBRSGqa3Q8YhYAcC9LuxmRem">;
+export const GOALFI_VAULT_PROGRAM_ADDRESS = "3YGNQXegT7ALx2tnxqsPbeXmW1DfMcNvczhmPbQv7Fae" as Address<"3YGNQXegT7ALx2tnxqsPbeXmW1DfMcNvczhmPbQv7Fae">;
 
 export enum GoalfiVaultAccount { Bet, Market, Vault }
 
@@ -57,7 +57,7 @@ if (containsBytes(data, fixEncoderSize(getBytesEncoder(), 8).encode(new Uint8Arr
     throw new SolanaError(SOLANA_ERROR__PROGRAM_CLIENTS__FAILED_TO_IDENTIFY_INSTRUCTION, { instructionData: data, programName: "goalfiVault" });
 }
 
-export type ParsedGoalfiVaultInstruction<TProgram extends string = "GLfsKMYvcZy2bDsSJFJeaBRSGqa3Q8YhYAcC9LuxmRem"> =
+export type ParsedGoalfiVaultInstruction<TProgram extends string = "3YGNQXegT7ALx2tnxqsPbeXmW1DfMcNvczhmPbQv7Fae"> =
 | { instructionType: GoalfiVaultInstruction.Claim } & ParsedClaimInstruction<TProgram>
 | { instructionType: GoalfiVaultInstruction.CreateMarket } & ParsedCreateMarketInstruction<TProgram>
 | { instructionType: GoalfiVaultInstruction.Deposit } & ParsedDepositInstruction<TProgram>

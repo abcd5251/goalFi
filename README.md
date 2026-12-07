@@ -10,7 +10,7 @@ Built for the Solana *Perps and Prediction Markets* hackathon.
 
 | | |
 |---|---|
-| Program | `solana/programs/goalfi_vault` (Anchor 1.1) · id `GLfsKMYvcZy2bDsSJFJeaBRSGqa3Q8YhYAcC9LuxmRem` |
+| Program | `solana/programs/goalfi_vault` (Anchor 1.1) · id `3YGNQXegT7ALx2tnxqsPbeXmW1DfMcNvczhmPbQv7Fae` |
 | Keeper / oracle + gas station | `solana/keeper/keeper.ts` |
 | End-to-end walkthrough (doubles as an integration test) | `solana/scripts/demo.ts` |
 | App (the production GoalFi frontend, moved to Solana) | `goalfi-frontend/` |
@@ -158,7 +158,7 @@ Prerequisites: Rust, Solana CLI ≥ 2.x, Anchor 1.1.2 and Bun.
 # 1. local chain with the program preloaded
 cd solana
 anchor build
-solana-test-validator --reset --bpf-program GLfsKMYvcZy2bDsSJFJeaBRSGqa3Q8YhYAcC9LuxmRem target/deploy/goalfi_vault.so
+solana-test-validator --reset --bpf-program 3YGNQXegT7ALx2tnxqsPbeXmW1DfMcNvczhmPbQv7Fae target/deploy/goalfi_vault.so
 
 # 2. (new terminal) mock USDC + vault + seed liquidity, writes goalfi-frontend/src/solana/deployment.json
 solana airdrop 100 $(solana-keygen pubkey .keys/deployer.json) -u localhost

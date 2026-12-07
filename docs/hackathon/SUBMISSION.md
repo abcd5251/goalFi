@@ -1,7 +1,7 @@
 # GoalFi: Risk Engine Live (submission)
 
 Solana Perps and Prediction Markets hackathon. Deadline 8 Dec 2026, 16:00 ET.
-Branch `hackathon/risk-engine-live`. Program id `GLfsKMYvcZy2bDsSJFJeaBRSGqa3Q8YhYAcC9LuxmRem`.
+Branch `hackathon/risk-engine-live`. Program id `3YGNQXegT7ALx2tnxqsPbeXmW1DfMcNvczhmPbQv7Fae`.
 
 | | |
 |---|---|

@@ -38,7 +38,7 @@ writeFileSync(
       cluster: CLUSTER,
       // deployment.json ships in the public web bundle: set PUBLIC_RPC_URL if RPC_URL carries an API key
       rpcUrl: process.env.PUBLIC_RPC_URL ?? RPC_URL,
-      programId: "GLfsKMYvcZy2bDsSJFJeaBRSGqa3Q8YhYAcC9LuxmRem",
+      programId: "3YGNQXegT7ALx2tnxqsPbeXmW1DfMcNvczhmPbQv7Fae",
       usdcMint,
       oracle: oracle.address,
     },

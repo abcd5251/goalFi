@@ -8,7 +8,7 @@ Localnet commands (from the README, "Run it locally"):
 
 ```bash
 cd solana
-solana-test-validator --reset --bpf-program GLfsKMYvcZy2bDsSJFJeaBRSGqa3Q8YhYAcC9LuxmRem target/deploy/goalfi_vault.so
+solana-test-validator --reset --bpf-program 3YGNQXegT7ALx2tnxqsPbeXmW1DfMcNvczhmPbQv7Fae target/deploy/goalfi_vault.so
 # new terminal
 solana airdrop 100 $(solana-keygen pubkey .keys/deployer.json) -u localhost
 bun scripts/setup.ts
