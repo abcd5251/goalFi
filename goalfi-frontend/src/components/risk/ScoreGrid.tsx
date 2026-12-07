@@ -87,15 +87,20 @@ export function ScoreGrid({
   const final = market.status === 2 ? (market.homeScore <= 5 && market.awayScore <= 5 ? market.homeScore * 6 + market.awayScore : market.homeScore > market.awayScore ? 36 : market.awayScore > market.homeScore ? 37 : 38) : -1;
   const empty = market.betCount === 0;
   const changedCount = changes ? Object.keys(changes).length : 0;
-  // A bet on one outcome nudges every cell; labelling all 39 is noise, so only pulse then.
-  const showDeltas = changedCount > 0 && changedCount <= 12;
+  // A bet nudges many cells; flash and label only the ~8 that moved most so the grid stays calm.
+  const topChanged = useMemo(() => {
+    const abs = (v: bigint) => (v < 0n ? -v : v);
+    const entries = Object.entries(changes ?? {}).map(([k, c]) => [Number(k), c] as const);
+    entries.sort((a, b) => (abs(b[1].delta) > abs(a[1].delta) ? 1 : abs(b[1].delta) < abs(a[1].delta) ? -1 : 0));
+    return new Set(entries.slice(0, 8).map(([k]) => k));
+  }, [changes]);
 
   const [rovingIdx, setRovingIdx] = useState<number>(selected ?? Math.max(0, worstIdx));
   const readout = hover ?? selected;
 
   const renderCell = (s: number, tail = false) => {
     const v = m[s] ?? 0n;
-    const ch = changes?.[s];
+    const ch = topChanged.has(s) ? changes?.[s] : undefined;
     const isWorst = s === worstIdx;
     const isSel = selected === s;
     const label = `${cellName(s, home, away)}: house ${v < 0n ? "loses" : v > 0n ? "wins" : "breaks even"} ${usd(v < 0n ? -v : v)} USDC${isWorst ? ", worst case" : ""}${ch ? `, just changed by ${signedUsd(ch.delta)}` : ""}`;
@@ -135,8 +140,8 @@ export function ScoreGrid({
           <Warning size={11} weight="fill" className="absolute left-1 top-1 text-risk-loss" aria-hidden />
         )}
         {final === s && <span className="absolute right-1 top-0.5 text-[9px] text-[#D4FF00]">FT</span>}
-        {ch && showDeltas && (
-          <span aria-hidden className="pointer-events-none absolute -top-1 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded bg-[#060A14] px-1 text-[10px] font-bold text-risk-live motion-safe:animate-delta-rise">
+        {ch && (
+          <span aria-hidden className="pointer-events-none absolute -top-1 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded bg-[#060A14] px-1 text-[10px] font-bold text-[#F1F9FF] motion-safe:animate-delta-rise">
             {compact(ch.delta)}
           </span>
         )}
@@ -186,9 +191,9 @@ export function ScoreGrid({
         </div>
       )}
 
-      {changedCount > 12 && (
-        <p className="mt-2 font-oxanium text-[12px] text-risk-live" role="status">A bet just landed: {changedCount} of 39 states moved.</p>
-      )}
+      <p className={`mt-2 h-4 font-oxanium text-[12px] text-[#9FBAD4] transition-opacity duration-300 ${changedCount > 0 ? "opacity-100" : "opacity-0"}`} role="status">
+        {changedCount > 0 ? `A bet just landed: ${changedCount} of 39 states moved, biggest shown.` : ""}
+      </p>
       {/* Readout */}
       <div className="mt-3 flex h-9 items-center justify-between rounded-[8px] bg-risk-raised px-3 font-oxanium text-[12px] sm:text-[13px]" aria-live="polite">
         {readout != null && readoutV != null ? (

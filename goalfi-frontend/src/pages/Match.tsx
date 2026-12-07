@@ -2496,8 +2496,10 @@ const MatchPage = () => {
   const setMatchesFilter = useAppStore((s) => s.setMatchesFilter);
   const setMatchesLoading = useAppStore((s) => s.setMatchesLoading);
   const reloadMatches = useAppStore((s) => s.reloadMatches);
-  const [detailId, setDetailId] = useState<string | null>(null);
-  const [detailSubTab, setDetailSubTab] = useState<string | undefined>(undefined);
+  // `/match?fixture=<id>` (Risk Room CTA) opens that fixture's detail on arrival.
+  const [fixtureParam] = useState(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("fixture")));
+  const [detailId, setDetailId] = useState<string | null>(fixtureParam);
+  const [detailSubTab, setDetailSubTab] = useState<string | undefined>(fixtureParam ? "Market" : undefined);
   const { positionsFor } = useMatchPositions();
   const requestedMatchDetail = useAppStore((s) => s.requestedMatchDetail);
   const clearRequestedMatchDetail = useAppStore((s) => s.clearRequestedMatchDetail);

@@ -105,8 +105,8 @@ export default {
           to: { height: "0" },
         },
         "cell-pulse": {
-          "0%": { boxShadow: "0 0 0 0 rgb(var(--risk-live) / 0.9)" },
-          "100%": { boxShadow: "0 0 0 10px rgb(var(--risk-live) / 0)" },
+          "0%": { boxShadow: "inset 0 0 0 60px rgb(var(--risk-live) / 0.38)" },
+          "100%": { boxShadow: "inset 0 0 0 60px rgb(var(--risk-live) / 0)" },
         },
         "delta-rise": {
           "0%": { opacity: "0", transform: "translateY(4px)" },
@@ -119,7 +119,7 @@ export default {
         },
       },
       animation: {
-        "cell-pulse": "cell-pulse 900ms ease-out 2",
+        "cell-pulse": "cell-pulse 900ms ease-out 1",
         "delta-rise": "delta-rise 2200ms ease-out forwards",
         "row-in": "row-in 2400ms ease-out",
         "accordion-down": "accordion-down 0.2s ease-out",

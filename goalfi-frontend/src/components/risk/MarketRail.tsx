@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import type { Address } from "@solana/kit";
 import { maxLoss, redLine } from "@/solana/risk";
 import type { Market } from "@/solana/sdk";
@@ -65,10 +66,20 @@ export function MarketRail({
   selected: string | null;
   onSelect: (a: string) => void;
 }) {
+  const box = useRef<HTMLDivElement>(null);
+  // Bring the selected market into view inside the rail (never scrolls the page), e.g. after a deep link.
+  useEffect(() => {
+    const c = box.current;
+    const el = c?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!c || !el) return;
+    const horizontal = c.scrollWidth > c.clientWidth && c.scrollHeight <= c.clientHeight + 2;
+    if (horizontal) c.scrollTo({ left: Math.max(0, el.offsetLeft - c.offsetLeft - 12), behavior: "auto" });
+    else c.scrollTo({ top: Math.max(0, el.offsetTop - c.offsetTop - 8), behavior: "auto" });
+  }, [selected, markets.length]);
   return (
     <nav aria-label="Markets" className="rounded-[14px] border border-white/10 bg-risk-surface p-3">
       <h2 className="px-1 pb-2 font-oxanium text-[12px] font-semibold uppercase tracking-[0.12em] text-[#9FBAD4]">Markets · {markets.length}</h2>
-      <div className="flex gap-2 overflow-x-auto pb-1 lg:max-h-[620px] lg:flex-col lg:overflow-y-auto lg:overflow-x-hidden lg:pb-0">
+      <div ref={box} className="relative flex gap-2 overflow-x-auto pb-1 lg:max-h-[620px] lg:flex-col lg:overflow-y-auto lg:overflow-x-hidden lg:pb-0">
         {markets.map((m) => (
           <Row key={m.address} address={m.address} market={m.data} tvl={tvl} nowMs={nowMs} active={selected === m.address} onSelect={() => onSelect(m.address)} />
         ))}

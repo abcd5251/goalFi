@@ -195,16 +195,17 @@ async function cycle() {
 // ── HTTP: GET /health + devnet gas station (POST /fund) ───────────────────
 // A first-time visitor gets a little SOL (fees + bet-account rent) so they can try GoalFi without
 // installing a wallet. Test SOL only; never enable on mainnet. Abuse limits (all env-tunable):
-//   per pubkey : 1 funding / GAS_COOLDOWN_MIN minutes, and only if its balance is below 0.02 SOL
+//   per pubkey : 1 funding / GAS_COOLDOWN_MIN minutes, and only if its balance is below GAS_LOW_SOL (0.02); a wallet below that re-funds even inside the cooldown (15 s floor)
 //   per IP     : GAS_PER_IP_DAY fundings / 24h
 //   global     : GAS_DAILY_CAP_SOL SOL / 24h, and never below GAS_MIN_SPONSOR_SOL left in the sponsor
 const env = process.env;
 const GAS_PORT = Number(env.GAS_STATION_PORT ?? env.GAS_PORT ?? 8790);
 const HOST = env.HOST ?? "0.0.0.0";
 const GAS_ENABLED = env.GAS_STATION !== "0";
-const GAS_LAMPORTS = BigInt(Math.round(Number(env.GAS_FUND_SOL ?? 0.05) * 1e9));
-const GAS_COOLDOWN_MS = Number(env.GAS_COOLDOWN_MIN ?? 60) * 60_000;
-const GAS_PER_IP_DAY = Number(env.GAS_PER_IP_DAY ?? 3);
+const GAS_LAMPORTS = BigInt(Math.round(Number(env.GAS_FUND_SOL ?? 0.2) * 1e9));
+const GAS_LOW_LAMPORTS = BigInt(Math.round(Number(env.GAS_LOW_SOL ?? 0.02) * 1e9)); // below this a wallet may re-fund inside the cooldown
+const GAS_MIN_GAP_MS = 15_000; // anti-spam floor between two fundings of the same pubkey
+const GAS_PER_IP_DAY = Number(env.GAS_PER_IP_DAY ?? (CLUSTER === "devnet" ? 5 : 50));
 const GAS_DAILY_CAP = BigInt(Math.round(Number(env.GAS_DAILY_CAP_SOL ?? (CLUSTER === "devnet" ? 5 : 1000)) * 1e9));
 const GAS_MIN_SPONSOR = BigInt(Math.round(Number(env.GAS_MIN_SPONSOR_SOL ?? (CLUSTER === "devnet" ? 2 : 1)) * 1e9));
 const TRUST_PROXY = env.TRUST_PROXY === "1"; // read the client IP from CF-Connecting-IP / X-Forwarded-For
@@ -261,13 +262,15 @@ function startServer() {
         const { address } = JSON.parse(text) as { address: string };
         const to = toAddress(address);
         const now = Date.now();
-        if (now - (gasByPubkey.get(to) ?? 0) < GAS_COOLDOWN_MS) return deny(429, "cooldown");
+        const last = gasByPubkey.get(to) ?? 0;
+        if (now - last < GAS_MIN_GAP_MS) return deny(429, "cooldown");
+        const bal = await rpc.getBalance(to).send();
+        if (bal.value >= GAS_LOW_LAMPORTS) return Response.json({ ok: true, funded: false }, { headers: cors });
+        // a funded-but-nearly-empty wallet may re-fund within the cooldown; per-IP and global caps still apply
         const ipHits = (gasByIp.get(ip) ?? []).filter((t) => now - t < 86_400_000);
         if (ipHits.length >= GAS_PER_IP_DAY) return deny(429, "ip limit");
         gasWindow = gasWindow.filter((g) => now - g.at < 86_400_000);
         if (gasWindow.reduce((a, g) => a + g.lamports, 0n) + GAS_LAMPORTS > GAS_DAILY_CAP) return deny(429, "daily sponsor cap reached");
-        const bal = await rpc.getBalance(to).send();
-        if (bal.value >= 20_000_000n) return Response.json({ ok: true, funded: false }, { headers: cors });
         const sponsor = await sponsorP!;
         const sBal = await rpc.getBalance(sponsor.address).send();
         if (sBal.value < GAS_MIN_SPONSOR + GAS_LAMPORTS) return deny(503, "sponsor low");
