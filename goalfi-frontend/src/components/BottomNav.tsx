@@ -85,7 +85,7 @@ const BottomNav = () => {
   return (
     <nav
       aria-label="Primary"
-      className="fixed bottom-0 left-1/2 z-[60] w-full max-w-[430px] -translate-x-1/2 border-t bg-[#0b151f]"
+      className={`${betFlowOpen ? "hidden " : ""}fixed bottom-0 left-1/2 z-[60] w-full max-w-[430px] -translate-x-1/2 border-t bg-[#0b151f]`}
       style={{ borderColor: "rgba(241,249,255,0.07)" }}
     >
       {/* No fixed height here: this box carries the safe-area padding, and with

@@ -126,10 +126,13 @@ export function RiskPreviewPanel({
   const lambda = lambdaBps(secs);
   const headline = decision.legs.reduce((a, b) => (b.usedPct > a.usedPct ? b : a));
   const subject = isParlay ? `Leg ${f + 1}` : "Your bet";
-  const moved = leg.newLoss === leg.oldLoss ? "stays at" : "moves from";
-  const sentence = `${subject} wins in ${wins} of 39 score states. ${isParlay ? "This match's house worst case" : "The house's worst case"} ${
-    moved === "stays at" ? `stays at ${usd(leg.oldLoss, 0)}` : `moves from ${usd(leg.oldLoss, 0)} to ${usd(leg.newLoss, 0)}`
-  } USDC.`;
+  const money = (v: bigint) => `$${usd(v, v >= 10_000_000n ? 0 : 2)}`;
+  const worst = isParlay ? "This match's house worst case" : "House worst case";
+  const worstSentence =
+    leg.newLoss === leg.oldLoss
+      ? `${worst} stays at ${money(leg.oldLoss)}`
+      : `${worst} ${leg.newLoss < leg.oldLoss ? "falls" : "rises"} from ${money(leg.oldLoss)} to ${money(leg.newLoss)}`;
+  const sentence = `${subject} wins in ${wins} of 39 score states.`;
 
   return (
     <div className={shell} data-testid="risk-preview" data-verdict={decision.kind}>
@@ -182,12 +185,7 @@ export function RiskPreviewPanel({
       </div>
 
       <div className="mt-3 flex items-baseline justify-between font-oxanium">
-        <span className="text-[11px] text-muted-foreground">Worst case</span>
-        <span className="text-[14px] font-semibold text-foreground">
-          {usd(leg.oldLoss)} <span className="text-muted-foreground">→</span>{" "}
-          <span className={refused ? "text-risk-loss" : leg.newLoss > leg.oldLoss ? "text-risk-line" : "text-primary"}>{usd(leg.newLoss)}</span>
-          <span className="ml-1 text-[11px] font-normal text-muted-foreground">USDC</span>
-        </span>
+        <span className={`text-[14px] font-semibold ${refused ? "text-risk-loss" : leg.newLoss > leg.oldLoss ? "text-risk-line" : "text-primary"}`}>{worstSentence}</span>
       </div>
       <div className="mt-2">
         <RedLineGauge leg={leg} refused={refused && decision.error === ERR.RedLineExceeded} />
@@ -204,7 +202,8 @@ export function RiskPreviewPanel({
             Netting rebate +{(Number(decision.rebateBps) / 100).toFixed(2)}%
           </p>
           <p className="font-oxanium text-[11px] leading-[16px] text-muted-foreground">
-            The program pays you better odds because your bet reduces house risk. Payout {usd(decision.basePayout)} →{" "}
+            The program pays you better odds because your bet reduces house risk
+            {stake > 0n ? <> ({(Number((decision.basePayout * 1000n) / stake) / 1000).toFixed(3)} → {(Number((decision.payout * 1000n) / stake) / 1000).toFixed(3)} odds)</> : null}. Payout {usd(decision.basePayout)} →{" "}
             <span className="font-semibold text-foreground">{usd(decision.payout)} USDC</span>.
           </p>
         </div>

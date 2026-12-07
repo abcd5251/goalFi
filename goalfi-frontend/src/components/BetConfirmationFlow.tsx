@@ -1455,6 +1455,20 @@ const BetConfirmationFlow = () => {
 
   const payout = betFlowPotentialPayout ?? payoutBaseUnits(betFlowStake, combinedOdds);
 
+  // Netting rebate: the program books better odds when this single reduces house risk.
+  let rebateOdds: { from: string; to: string; payout: bigint } | null = null;
+  if (betFlowType === "single" && riskPreview.status === "ready" && riskPreview.decision.accepted && riskPreview.decision.rebateBps > 0n && betFlowStake > 0n) {
+    const eff = Number((riskPreview.decision.payout * 1000n) / betFlowStake);
+    const from = formatScaledOdds(betFlowOdds);
+    const to = formatScaledOdds(eff);
+    // A rebate under half a tick of odds rounds to the same two decimals: show four so the change is visible.
+    const exact = Number((riskPreview.decision.payout * 10_000n) / betFlowStake) / 10_000;
+    rebateOdds = to === from
+      ? { from: (Number(betFlowOdds) / 1000).toFixed(4), to: exact.toFixed(4), payout: riskPreview.decision.payout }
+      : { from, to, payout: riskPreview.decision.payout };
+    if (rebateOdds.from === rebateOdds.to) rebateOdds = null;
+  }
+
   // ── Confirm phase (full screen page) ─────────────────────
   // The Confirm Bet page also stays mounted during the "securing" phase so the
   // "Securing your odds..." toast overlays the same screen instead of unmounting it.
@@ -1500,7 +1514,7 @@ const BetConfirmationFlow = () => {
       )}
       <div className="fixed inset-0 z-[54] bg-[#071019]" aria-hidden />
       <div
-        className="fixed left-0 right-0 top-0 bottom-[calc(70px+env(safe-area-inset-bottom,0px))] z-[55] flex flex-col items-center"
+        className="fixed left-0 right-0 top-0 bottom-0 z-[55] flex flex-col items-center"
         style={CONFIRM_BG_STYLE}
       >
         <div className="w-full max-w-[430px] flex flex-col h-full relative">
@@ -1521,7 +1535,7 @@ const BetConfirmationFlow = () => {
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-4 pb-[37px] pt-6 flex flex-col">
+        <div className="flex-1 overflow-y-auto px-4 pb-0 pt-6 flex flex-col">
           <h1 className="mb-4 h-[44px] pt-px text-center font-oxanium text-[24px] font-bold leading-[36px] text-[#F1F9FF]">
             {betFlowType === "single" ? "Confirm Bet" : "Confirm Parlay"}
           </h1>
@@ -1536,16 +1550,13 @@ const BetConfirmationFlow = () => {
                 <ConfirmRow label="Selection" labelTone="secondary" value={betFlowSelection} />
                 <ConfirmRow label="Match" labelTone="secondary" value={betFlowMatchLabel} />
 
-                {/* Spacer between top info and financial rows */}
-                <div className="h-9" />
-
-                <ConfirmRow label="Odds" value={formatScaledOdds(betFlowOdds)} valueTone="green" />
+                <ConfirmRow label="Odds" value={rebateOdds ? `${rebateOdds.from} → ${rebateOdds.to}` : formatScaledOdds(betFlowOdds)} valueTone="green" />
                 <ConfirmRow label="Stake" value={`$${formatBaseUnitsTruncated(betFlowStake)} USDC`} />
 
                 {/* Potential Payout */}
                 <div className="flex h-[47px] items-center justify-between">
                   <span className="font-oxanium font-normal text-[12px] leading-[18px] text-[#F1F9FF]">Potential Payout</span>
-                  <span className="font-oxanium font-bold text-[20px] leading-[36px] text-[#00E676]">${formatBaseUnitsTruncated(payout)}</span>
+                  <span className="font-oxanium font-bold text-[20px] leading-[36px] text-[#00E676]">${formatBaseUnitsTruncated(rebateOdds ? rebateOdds.payout : payout)}</span>
                 </div>
               </div>
 
@@ -1750,7 +1761,7 @@ const BetConfirmationFlow = () => {
             </div>
           )}
           {/* Sign & Place Bet CTA pinned to bottom of scroll area */}
-          <div className="mt-auto flex flex-col">
+          <div className="sticky bottom-0 z-10 -mx-4 mt-auto flex flex-col bg-[#071019]/95 px-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] pt-3 backdrop-blur" style={{ borderTop: "0.5px solid rgba(241,249,255,0.07)" }}>
             <button
               onClick={() => void handleSignAndPlace()}
               disabled={
