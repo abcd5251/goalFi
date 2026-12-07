@@ -109,12 +109,8 @@ pub mod goalfi_vault {
         require!(amount >= USDC_UNIT, GoalFiError::AmountTooSmall);
         let equity = vault.lp_equity(ctx.accounts.vault_token.amount);
         let supply = ctx.accounts.share_mint.supply;
-        let shares = if supply == 0 {
-            amount
-        } else {
-            require!(equity > 0, GoalFiError::PoolInsolvent);
-            mul_div(amount, supply, equity)
-        };
+        require!(supply == 0 || equity > 0, GoalFiError::PoolInsolvent);
+        let shares = shares_for_deposit(amount, supply, equity);
         require!(shares > 0, GoalFiError::AmountTooSmall);
 
         token::transfer(
@@ -156,6 +152,9 @@ pub mod goalfi_vault {
         let equity = vault.lp_equity(balance);
         let supply = ctx.accounts.share_mint.supply;
         require!(supply > 0, GoalFiError::AmountTooSmall);
+        require!(shares <= supply, GoalFiError::AmountTooSmall);
+        // Anti inflation attack: never leave a dust share supply that a donation could weaponise.
+        require!(withdraw_leaves_valid_supply(supply, shares), GoalFiError::AmountTooSmall);
         let assets = mul_div(shares, equity, supply);
         let tvl = equity + vault.reserve;
         let free = tvl.saturating_sub(vault.locked);
@@ -577,10 +576,6 @@ pub mod goalfi_vault {
         emit!(BetClaimed { bet: b.key(), owner: b.owner, amount, status });
         Ok(())
     }
-}
-
-fn mul_div(a: u64, b: u64, c: u64) -> u64 {
-    (a as u128 * b as u128 / c as u128) as u64
 }
 
 /// Risk-reducing bets are always accepted (they hedge the book); risk-increasing bets must keep the
