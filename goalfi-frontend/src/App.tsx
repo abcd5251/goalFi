@@ -36,6 +36,7 @@ const MatchPage = lazyWithChunkRecovery(() => import("@/pages/Match"), "MatchPag
 const TradeHall = lazyWithChunkRecovery(() => import("@/pages/Trade"), "TradeHall");
 const VaultPage = lazyWithChunkRecovery(() => import("@/pages/Vault"), "VaultPage");
 const Profile = lazyWithChunkRecovery(() => import("@/pages/Profile"), "Profile");
+const RiskRoom = lazyWithChunkRecovery(() => import("@/pages/RiskRoom"), "RiskRoom");
 
 const ComingSoonModal = lazyWithChunkRecovery(() => import("@/components/ComingSoonModal"), "ComingSoonModal");
 const RulesModal = lazyWithChunkRecovery(() => import("@/components/RulesModal"), "RulesModal");
@@ -65,7 +66,15 @@ const queryClient = new QueryClient({
  */
 const TAB_PATHS = ["/feed", "/match", "/trade", "/vault", "/profile"] as const;
 
-type TabConfig = { index: number; element: JSX.Element; title: string };
+type TabConfig = { index: number; element: JSX.Element; title: string; wide?: boolean };
+
+/**
+ * Risk Room is not one of the five bottom tabs. Its `index` (5) has no entry in `TAB_PATHS`, so
+ * `TabUrlBridge` never navigates away from it and no bottom-nav tab is highlighted. It escapes the
+ * 430px phone column (`wide`) and swaps the bottom nav for its own top bar from 1024px up.
+ */
+const RISK_PATH = "/risk";
+const RISK_TAB: TabConfig = { index: 5, element: <RiskRoom />, title: "Risk Room unavailable", wide: true };
 
 const TABS: TabConfig[] = [
   { index: 0, element: <Feed />, title: "Home feed unavailable" },
@@ -94,7 +103,7 @@ function MainApp({ tab }: { tab: TabConfig }) {
   }, [tab.index, setActiveTab]);
 
   return (
-    <div className="app-shell app-background mx-auto max-w-[430px]">
+    <div className={`app-shell app-background ${tab.wide ? "" : "mx-auto max-w-[430px]"}`}>
       <ErrorBoundary
         resetKeys={[tab.index]}
         fallbackTitle={tab.title}
@@ -107,7 +116,13 @@ function MainApp({ tab }: { tab: TabConfig }) {
          */}
         <Suspense fallback={null}>{tab.element}</Suspense>
       </ErrorBoundary>
-      <BottomNav />
+      {tab.wide ? (
+        <div className="lg:hidden">
+          <BottomNav />
+        </div>
+      ) : (
+        <BottomNav />
+      )}
       <Suspense fallback={null}>
         <ComingSoonModal />
         <RulesModal />
@@ -132,6 +147,7 @@ function MainApp({ tab }: { tab: TabConfig }) {
  */
 function RootLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  if (pathname === RISK_PATH || pathname === `${RISK_PATH}/`) return <MainApp tab={RISK_TAB} />;
   const tabIndex = TAB_PATHS.findIndex((path) => pathname === path || pathname === `${path}/`);
   if (tabIndex === -1) return <Outlet />;
   return <MainApp tab={TABS[tabIndex]} />;
@@ -145,7 +161,17 @@ const rootRoute = createRootRoute({
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
-  component: () => <Navigate to={TAB_PATHS[0]} replace />,
+  // Wide screens land on the Risk Room; phones keep the feed.
+  component: () => (
+    <Navigate to={typeof window !== "undefined" && window.matchMedia?.("(min-width: 1024px)").matches ? RISK_PATH : TAB_PATHS[0]} replace />
+  ),
+});
+
+const riskRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: RISK_PATH,
+  // Rendered by `RootLayout`.
+  component: () => null,
 });
 
 const tabRoutes = TABS.map((tab) =>
@@ -157,7 +183,7 @@ const tabRoutes = TABS.map((tab) =>
   }),
 );
 
-const routeTree = rootRoute.addChildren([indexRoute, ...tabRoutes]);
+const routeTree = rootRoute.addChildren([indexRoute, riskRoute, ...tabRoutes]);
 
 const router = createRouter({ routeTree, defaultNotFoundComponent: NotFound });
 

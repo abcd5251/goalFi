@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { Vault as VaultIcon } from "@phosphor-icons/react";
 import { PageHeader, PAGE_HEADER_ICON_CLASS } from "@/components/PageHeader";
 import { RiskMatrixHeatmap } from "@/components/solana/RiskMatrixHeatmap";
@@ -61,6 +62,10 @@ const VaultPage = () => {
       />
 
       <div className="space-y-3 px-4 pt-3">
+        <Link to="/risk" className={`${card} flex items-center justify-between font-oxanium text-[13px] font-semibold text-[#F1F9FF]`}>
+          <span>Open the Risk Room: live score grid, bet tape, what-if settlement</span>
+          <span className="text-[#00E676]" aria-hidden>→</span>
+        </Link>
         {/* Health */}
         <div className={card}>
           <div className="flex items-center justify-between">
