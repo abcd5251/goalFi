@@ -61,8 +61,12 @@ const markets = (await sdk.fetchAllMarkets(rpc))
   .filter((m) => m.data.status === 0 && m.data.matchId >= sdk.SANDBOX_MATCH_ID + nonce && m.data.matchId < sdk.SANDBOX_MATCH_ID + nonce + 100_000_000n)
   .sort((a, b) => Number(a.data.kickoff - b.data.kickoff));
 ok(markets.length === 4, "4 sandbox markets cloned from live GoalFi prices");
+const odds = (m: (typeof markets)[number]["data"], sel: number) => m.slots.find((s) => s.active && s.marketType === 0 && s.selection === sel)!.odds;
+// Hedge walkthrough on the most balanced fixture: on a lopsided one (e.g. 1.19 v 13.2) the hedge stake is
+// tiny, the risk it frees rounds to a 0 bps rebate, and the rebate check below would fail on that day's odds.
+const skew = (m: (typeof markets)[number]) => Math.abs(Math.log(odds(m.data, 0) / odds(m.data, 2)));
+markets.unshift(...markets.splice(markets.indexOf(markets.reduce((a, b) => (skew(b) < skew(a) ? b : a))), 1));
 const m1 = markets[0].data;
-const odds = (m: typeof m1, sel: number) => m.slots.find((s) => s.active && s.marketType === 0 && s.selection === sel)!.odds;
 
 console.log(`\n② singles on match ${m1.matchId}: home @${odds(m1, 0) / 1000}, then away @${odds(m1, 2) / 1000}`);
 await B.sendTransaction(
@@ -144,7 +148,14 @@ for (const m of markets.slice(1, 4)) {
   await O.sendTransaction([await sdk.getSettleMarketInstructionAsync({ oracle, vaultToken, market: m.address, home: 1, away: 0 })]);
 }
 const bets = await sdk.fetchBetsByOwner(rpc, bettor.address);
-for (const b of bets) await O.sendTransaction(await sdk.claimIxs(oracle, b.address, b.data));
+for (const b of bets) {
+  try {
+    await O.sendTransaction(await sdk.claimIxs(oracle, b.address, b.data));
+  } catch (e) {
+    // a running keeper cranks the same payouts; AlreadyClaimed (6019) just means it got there first
+    if (sdk.programErrorCode(e) !== 6019) throw e;
+  }
+}
 const after = await sdk.fetchTokenBalance(rpc, bettor.address, sdk.USDC_MINT);
 const settled = await sdk.fetchBetsByOwner(rpc, bettor.address);
 for (const b of settled) console.log(`  bet ${b.address.slice(0, 6)}… ${b.data.kind ? "parlay" : "single"} -> ${sdk.BET_STATUS[b.data.status]} paid ${sdk.formatUsdc(b.data.paid)}`);
