@@ -21,7 +21,9 @@ Built for the Solana *Perps and Prediction Markets* hackathon.
 The hackathon flagship makes the on-chain risk book visible. Full write-up: [docs/hackathon/SUBMISSION.md](docs/hackathon/SUBMISSION.md) · demo script: [DEMO_SCRIPT.md](DEMO_SCRIPT.md) · live demo URL: TBD.
 
 - **Risk Room** (`/risk`): the house's 39-state exposure matrix per match, read live from on-chain accounts, with the red line (TVL × α × λ), a netting metric ("capital freed vs. reserving every ticket's max payout separately", computed from on-chain bets, flow-bot bets included), a labelled what-if settlement through the loss waterfall (simulation), and a bet tape.
-- **Bet-slip risk preview**: before you sign, see how your bet moves the house's worst case and whether the program will accept it (a TypeScript mirror of the program's math, unit-tested; it does not model the pause, market-status, kickoff-close or odds-age checks, so the program has the final say).
+- **On-chain netting rebate** ("the book prices its own risk"): when a single bet reduces a match's worst case, `place_bet` improves the payout on the profit part by up to +1.5% (`MAX_REBATE_BPS` = 150; 300 bps per 100% of the red line freed), clamped by headroom so `max_loss` can never rise; risk-adding bets and parlays get none; rounding favours the vault. `BetPlaced` / `ParlayPlaced` events now carry `max_loss_before`, `max_loss_after`, `red_line`, `rebate_bps` and `payout`. Also new: `settle_market` only after kickoff (error 6020), `max_odds_age` bounded to 60..3600 s, `reserve_share_bps <= 10000` at initialize. Details: [TEST_REPORT.md](docs/hackathon/TEST_REPORT.md).
+- **Proof of Solvency**: `goalfi-frontend/src/solana/solvency.ts` recomputes the book's invariants from raw accounts (every matrix replayed from every bet, locked = sum of worst cases, vault covers all obligations, NAV). Shown in the Risk Room panel and via `bun scripts/verify.ts` (104/104 on our localnet book). It checks consistency of on-chain state, not that the oracle is honest.
+- **Bet-slip risk preview**: before you sign, see how your bet moves the house's worst case and whether the program will accept it (a TypeScript mirror of the program's math, unit-tested; it includes the rebate and does not model the pause, market-status, kickoff-close or odds-age checks, so the program has the final say).
 - **Flow bot** (labelled "Simulated flow"): small bots place real test-USDC bets so the book is alive. See [solana/keeper/README.md](solana/keeper/README.md).
 
 ![Risk Room: live 39-state matrix, red line, what-if waterfall, capital efficiency](docs/hackathon/screenshots/after/risk-desktop.png)
@@ -30,7 +32,9 @@ The hackathon flagship makes the on-chain risk book visible. Full write-up: [doc
 |---|---|
 | ![Bet-slip risk preview: matrix now vs after, worst case, red line gauge](docs/hackathon/screenshots/after/e2e-03-preview-desktop.png) | ![Preview shows RedLineExceeded 6014 and the largest accepted stake](docs/hackathon/screenshots/after/e2e-08-refused-desktop.png) |
 
-Screenshots are from localnet with test USDC.
+![Proof of Solvency: book invariants recomputed from raw accounts](docs/hackathon/screenshots/after/solvency-desktop.png)
+
+Screenshots are from localnet with test USDC. Tests at this commit: `cargo test` 22 passed, `bunx vitest run src/solana` 47 passed.
 
 ---
 
@@ -60,8 +64,8 @@ counts for each one, so judges can see that the data is live.
 ## 2. The DeFi design: the risk engine is on-chain
 
 The House Pool is not a simple "LPs pay winners" pool. The program enforces each of the
-mechanisms below. Pure integer math lives in `math.rs` (18 Rust tests, `cargo test`) and is mirrored in
-TypeScript (`goalfi-frontend/src/solana/risk.ts`, 40 vitest tests in `src/solana` and `src/test/solanaRiskSettlement.test.ts`). `demo.ts` checks that the TS matrix max-loss equals the program's stored value; the bet preview was spot-checked against the chain by hand (see `docs/hackathon/E2E_LOCALNET.md`).
+mechanisms below. Pure integer math lives in `math.rs` (22 Rust tests, `cargo test`) and is mirrored in
+TypeScript (`goalfi-frontend/src/solana/risk.ts`; 47 vitest tests in `src/solana`, including `solvency.test.ts`). `demo.ts` checks that the TS matrix max-loss equals the program's stored value; the bet preview was spot-checked against the chain by hand (see `docs/hackathon/E2E_LOCALNET.md`).
 
 **39-state exposure matrix per match.** Each `Market` account keeps the house P&L in 39 states:
 the 36 exact scores from 0-0 to 5-5, plus three tail buckets (any score with more than 5 goals,
@@ -127,6 +131,7 @@ These rules are ported from GoalFi's own off-chain risk engine and backend (`mat
 
 - The Risk Room page (`goalfi-frontend/src/pages/RiskRoom.tsx`, `src/components/risk/`, `src/hooks/useRiskBook.ts`).
 - The bet-slip risk preview (`src/components/solana/RiskPreviewPanel.tsx`, `src/hooks/useRiskPreview.ts`) with a tested TypeScript mirror of the program's risk math (`src/solana/risk.ts`, `risk.test.ts`), and a fix for the away-handicap line sent to the program.
+- The on-chain netting rebate and exposure-delta events (`math.rs`, `lib.rs`) with program hardening, and Proof of Solvency (`src/solana/solvency.ts`, `src/components/risk/` panel, `solana/scripts/verify.ts`).
 - The labelled flow bot (`solana/keeper/flowbot.ts`) and a deployable keeper: env config, `/health`, rate-limited gas station, CORS.
 - Hackathon docs: `docs/hackathon/` (submission, demo script, plan, research, frontend audit, screenshots).
 
@@ -171,7 +176,10 @@ bun keeper/keeper.ts
 # 4. (optional) the full on-chain walkthrough / integration test
 bun scripts/demo.ts
 
-# 5. app
+# 5. (optional) Proof of Solvency: recompute the book's invariants from raw accounts, exit code 0 if all hold
+bun scripts/verify.ts            # add --rpc <URL> for another cluster
+
+# 6. app
 cd ../goalfi-frontend && bun install && bun run dev    # http://127.0.0.1:8080
 ```
 
@@ -207,9 +215,9 @@ solana/
   programs/goalfi_vault/src/lib.rs    instructions, accounts, events, errors
   programs/goalfi_vault/src/math.rs   39-state matrix, red line, fees, waterfall, parlay slicing (+tests)
   keeper/keeper.ts                    oracle: API → price boards, settlement, payout crank, gas station
-  scripts/setup.ts | demo.ts | codama.ts
+  scripts/setup.ts | demo.ts | verify.ts | codama.ts
 goalfi-frontend/
-  src/solana/        client/ (Codama), sdk.ts, risk.ts, wallet.ts, quotes.ts, deployment.json
+  src/solana/        client/ (Codama), sdk.ts, risk.ts, solvency.ts, wallet.ts, quotes.ts, deployment.json
   src/pages/Vault.tsx, src/components/solana/   House Pool, risk heatmaps, data-source probes
   src/pages/RiskRoom.tsx, src/components/risk/  Risk Room (hackathon)
   src/hooks/useRiskBook.ts, useRiskPreview.ts   live risk book + bet-slip preview
