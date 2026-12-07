@@ -24,11 +24,12 @@ import {
 } from "@/solana/sdk";
 import { redLine } from "@/solana/risk";
 
+/** Neutral pills: a low reserve is a state to explain, not an alarm. */
 const TIER_LABEL = {
-  maximum: { label: "Maximum protection", tone: "text-risk-profit border-risk-profit/40 bg-risk-profit/10" },
-  standard: { label: "Standard baseline", tone: "text-goalfi-lime border-goalfi-lime/40 bg-goalfi-lime/10" },
-  reduced: { label: "Reduced protection", tone: "text-risk-line border-risk-line/40 bg-risk-line/10" },
-  shared: { label: "Fully shared", tone: "text-risk-loss border-risk-loss/40 bg-risk-loss/10" },
+  maximum: { label: "Reserve: maximum", tip: "The reserve is above 20% of the pool, so LP first-loss exposure is at its lowest." },
+  standard: { label: "Reserve: standard", tip: "The reserve is 10-20% of the pool: a healthy buffer ahead of most LP capital." },
+  reduced: { label: "Reserve: reduced", tip: "The reserve is 5-10% of the pool. It keeps filling from house profit." },
+  shared: { label: "Reserve: building", tip: "The reserve is under 5% of the pool, so losses beyond the first 3% LP layer are shared by LPs pro rata. It fills automatically from 40% of house profit." },
 } as const;
 
 const card = "rounded-[14px] border border-white/10 bg-risk-surface p-4 lg:p-5";
@@ -102,6 +103,8 @@ const VaultPage = () => {
           <TierPill v={v} />
         </div>
 
+        <div className="flex lg:hidden"><TierPill v={v} /></div>
+
         {/* Segmented switch Pool | Risk Room (phones; desktop has the top bar) */}
         <div className="grid grid-cols-2 gap-1 rounded-[10px] bg-white/5 p-1 font-oxanium text-[13px] font-semibold lg:hidden">
           <span className="rounded-[8px] bg-risk-profit py-2 text-center text-primary-foreground" aria-current="page">Pool</span>
@@ -147,6 +150,7 @@ const VaultPage = () => {
           </div>
 
           <div className="space-y-4 lg:order-1">
+            <WhyLiquidity v={v} />
             <WaterfallCard v={v} loading={loading} />
             <RedLineCard markets={open} v={v} loading={marketsQ.isLoading} />
             <PoolStats v={v} />
@@ -165,7 +169,55 @@ const VaultPage = () => {
 function TierPill({ v }: { v: VaultState | null | undefined }) {
   if (!v) return null;
   const t = TIER_LABEL[v.protectionTier];
-  return <span className={`shrink-0 rounded-full border px-3 py-1 font-oxanium text-[12px] font-bold ${t.tone}`}>{t.label}</span>;
+  return (
+    <span className="group relative shrink-0">
+      <span
+        tabIndex={0}
+        title={t.tip}
+        aria-label={`${t.label}. ${t.tip}`}
+        className="inline-flex cursor-help items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 font-oxanium text-[12px] font-semibold text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+      >
+        {t.label}
+        <span className="flex size-3.5 items-center justify-center rounded-full border border-white/30 text-[9px] text-muted-foreground" aria-hidden>?</span>
+      </span>
+      <span role="tooltip" className="pointer-events-none absolute right-0 top-full z-20 mt-2 hidden w-[260px] rounded-[10px] border border-white/15 bg-[#0b151f] p-3 font-oxanium text-[12px] leading-snug text-muted-foreground shadow-lg group-focus-within:block group-hover:block">
+        {t.tip}
+      </span>
+    </span>
+  );
+}
+
+function WhyLiquidity({ v }: { v: VaultState | null | undefined }) {
+  const sinceLaunch = v ? (v.nav - 1) * 100 : null;
+  const points = [
+    ["You are the house.", "LP capital is the counterparty to every bet, and you earn the house edge built into the odds: 2.5-3% of the money wagered."],
+    ["Your downside is bounded.", "Per match by the red line, and across the whole book by the TVL cap. The program refuses any bet that would break either."],
+    ["Exit when you like.", "Instant exit costs 1-15% depending on utilisation. The fee stays in the pool, so it goes to the LPs who remain."],
+  ] as const;
+  return (
+    <section className={card} aria-label="Why provide liquidity">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <h3 className={h3}>Why provide liquidity</h3>
+        {sinceLaunch != null && (
+          <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 font-oxanium text-[12px] tabular-nums text-muted-foreground" title="Share price (NAV) against 1.0000 at launch. Not a forecast.">
+            Share price since launch{" "}
+            <span className={`font-bold ${sinceLaunch >= 0 ? "text-risk-profit" : "text-foreground"}`}>
+              {sinceLaunch >= 0 ? "+" : "−"}
+              {Math.abs(sinceLaunch).toFixed(2)}%
+            </span>
+          </span>
+        )}
+      </div>
+      <ul className="mt-3 grid gap-2.5 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
+        {points.map(([t, d]) => (
+          <li key={t} className="rounded-[10px] bg-risk-raised p-3 font-oxanium">
+            <div className="text-[13px] font-semibold text-foreground">{t}</div>
+            <p className="mt-1 text-[12px] leading-snug text-muted-foreground">{d}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }
 
 function OfflineBanner({ onRetry, retrying }: { onRetry: () => void; retrying: boolean }) {
@@ -319,7 +371,7 @@ function RedLineRow({ market, tvl }: { market: Market; tvl: bigint }) {
         <div className={`h-full rounded-full ${tone}`} style={{ width: `${Math.max(pct, market.betCount > 0 ? 2 : 0)}%` }} />
       </div>
       <div className="mt-1.5 flex justify-between text-[11px] text-muted-foreground">
-        <span>{market.betCount > 0 ? `Worst case −$${usd(market.maxLoss)} · ${market.betCount} ${market.betCount === 1 ? "bet" : "bets"}` : "No exposure yet"}</span>
+        <span>{market.betCount > 0 ? `Worst case −$${usd(market.maxLoss)} · ${market.betCount === 1 ? "1 bet" : `${market.betCount} bets`}` : "No exposure yet"}</span>
         <span>Red line ${usd(limit, 0)}</span>
       </div>
     </Link>
@@ -371,9 +423,9 @@ function PoolStats({ v }: { v: VaultState | null | undefined }) {
   const pnl = v.vault.realizedPnl;
   const items: [string, ReactNode][] = [
     ["Platform Reserve", `$${usd(v.vault.reserve)}`],
-    ["Reserve water level", `${v.reserveHealthPct.toFixed(1)}%`],
+    ["Reserve level", v.vault.reserve > 0n ? `${v.reserveHealthPct.toFixed(1)}% of pool` : "Empty, fills from house profit"],
     ["Volume", `$${usd(v.vault.totalVolume, 0)} · ${v.vault.totalBets.toString()} bets`],
-    ["House realised P&L", <span key="p" className={pnl >= 0n ? "text-risk-profit" : "text-risk-loss"}>{`${pnl >= 0n ? "+" : "−"}$${usd(pnl < 0n ? -pnl : pnl)}`}</span>],
+    ["House realised P&L", <span key="p" className={pnl > 0n ? "text-risk-profit" : "text-foreground"}>{`${pnl >= 0n ? "+" : "−"}$${usd(pnl < 0n ? -pnl : pnl)}`}</span>],
   ];
   return (
     <section className={card} aria-label="Pool stats">

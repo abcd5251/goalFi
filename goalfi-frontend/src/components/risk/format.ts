@@ -40,3 +40,27 @@ export function cellName(s: number, home: string, away: string): string {
   return `${home} ${Math.floor(s / 6)}, ${away} ${s % 6}`;
 }
 
+
+const CLUB_PREFIX = new Set(["fc", "ac", "as", "sc", "cf", "sv", "vfb", "vfl", "rb", "ssc", "us", "afc", "borussia", "real", "club", "olympique", "atletico", "deportivo"]);
+
+/** "Borussia Dortmund" -> "Dortmund". Long names fall back to their longest word. Full name belongs in a title attribute. */
+export function shortTeam(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return name;
+  if (name.length <= 10) return name;
+  const rest = words.filter((w) => !CLUB_PREFIX.has(w.toLowerCase().replace(/\./g, "")));
+  const base = rest.length > 0 ? rest : words;
+  const joined = base.join(" ");
+  if (joined.length <= 11) return joined;
+  return base.reduce((a, b) => (b.length > a.length ? b : a));
+}
+
+/** Three-letter code for tight spaces (phone axis labels). */
+export function abbrTeam(name: string): string {
+  const s = shortTeam(name).replace(/[^\p{L}\s]/gu, "");
+  const words = s.split(/\s+/).filter(Boolean);
+  const code = words.length > 1 ? words.map((w) => w[0]).join("").slice(0, 3) : s.slice(0, 3);
+  return code.toUpperCase();
+}
+
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

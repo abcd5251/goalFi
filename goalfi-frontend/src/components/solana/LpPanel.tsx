@@ -3,6 +3,7 @@ import { useAppStore } from "@/store/useAppStore";
 import { useEffectiveUser, useFaucet, useVaultLPDeposit, useVaultLPInstantWithdraw, parseUsdcUnits } from "@/hooks/useVaultWrites";
 import { useShareBalance, useUsdcBalance, useVaultState } from "@/hooks/useVaultReads";
 import { useConnectModal } from "@/components/auth/SolanaConnectModal";
+import { SOLANA_CLUSTER } from "@/solana/wallet";
 import { formatUsdc, friendlyError, explorerTx } from "@/solana/sdk";
 
 const btn = "h-[46px] w-full rounded-[10px] font-oxanium text-[15px] font-bold transition active:scale-[0.99] disabled:opacity-50";
@@ -65,6 +66,19 @@ export function LpPanel() {
             <Stat label="Wallet USDC" value={usdc != null ? formatUsdc(usdc) : "—"} />
           </div>
 
+          <button
+            className="mt-2 h-9 w-full rounded-[10px] border border-risk-profit/40 bg-risk-profit/10 font-oxanium text-[13px] font-semibold text-risk-profit transition active:scale-[0.99] disabled:opacity-50"
+            disabled={faucet.isPending}
+            onClick={() =>
+              faucet
+                .claim()
+                .then(() => showToast("+1,000 test USDC"))
+                .catch((e) => showToast(friendlyError(e), { variant: "warning" }))
+            }
+          >
+            {faucet.isPending ? "Minting…" : `Get 1,000 test USDC (${SOLANA_CLUSTER} faucet)`}
+          </button>
+
           <div className="mt-3 flex rounded-[10px] bg-white/5 p-1">
             {(["deposit", "withdraw"] as const).map((m) => (
               <button
@@ -112,18 +126,6 @@ export function LpPanel() {
             onClick={() => void submit()}
           >
             {busy ? "Confirm in wallet…" : mode === "deposit" ? "Deposit USDC" : "Withdraw instantly"}
-          </button>
-          <button
-            className={`${btn} mt-2 border border-white/10 bg-white/5 text-foreground`}
-            disabled={faucet.isPending}
-            onClick={() =>
-              faucet
-                .claim()
-                .then(() => showToast("+1,000 test USDC"))
-                .catch((e) => showToast(friendlyError(e), { variant: "warning" }))
-            }
-          >
-            {faucet.isPending ? "Minting…" : "Get 1,000 test USDC (devnet faucet)"}
           </button>
           {lastSig && (
             <a href={explorerTx(lastSig)} target="_blank" rel="noreferrer" className="mt-2 block text-center font-oxanium text-[12px] text-risk-profit">

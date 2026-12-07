@@ -65,7 +65,7 @@ const queryClient = new QueryClient({
  * is still what `BottomNav` reads and writes, so these must stay in sync with
  * `BottomNav`'s own tab list.
  */
-const TAB_PATHS = ["/feed", "/match", "/trade", "/vault", "/profile"] as const;
+const TAB_PATHS = ["/feed", "/match", "/trade", "/vault", "/profile", "/risk"] as const;
 
 type TabConfig = {
   index: number;
@@ -82,7 +82,8 @@ type TabConfig = {
  * 430px phone column (`wide`) and swaps the bottom nav for its own top bar from 1024px up.
  */
 const RISK_PATH = "/risk";
-const RISK_TAB: TabConfig = { index: 5, element: <RiskRoom />, title: "Risk Room unavailable", wide: true };
+const RISK_TAB_INDEX = 5;
+const RISK_TAB: TabConfig = { index: RISK_TAB_INDEX, element: <RiskRoom />, title: "Risk Room unavailable", wide: true };
 
 const TABS: TabConfig[] = [
   { index: 0, element: <Feed />, title: "Home feed unavailable", desktopWidth: "lg:max-w-[720px]" },
@@ -90,6 +91,7 @@ const TABS: TabConfig[] = [
   { index: 2, element: <TradeHall />, title: "Trade Hall unavailable", desktopWidth: "lg:max-w-[720px]" },
   { index: 3, element: <VaultPage />, title: "House Pool unavailable", desktopWidth: "lg:max-w-[1200px]" },
   { index: 4, element: <Profile />, title: "Profile unavailable", desktopWidth: "lg:max-w-[720px]" },
+  RISK_TAB,
 ];
 
 function MainApp({ tab }: { tab: TabConfig }) {
@@ -155,7 +157,6 @@ function MainApp({ tab }: { tab: TabConfig }) {
  */
 function RootLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  if (pathname === RISK_PATH || pathname === `${RISK_PATH}/`) return <MainApp tab={RISK_TAB} />;
   const tabIndex = TAB_PATHS.findIndex((path) => pathname === path || pathname === `${path}/`);
   if (tabIndex === -1) return <Outlet />;
   return <MainApp tab={TABS[tabIndex]} />;
@@ -169,17 +170,8 @@ const rootRoute = createRootRoute({
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
-  // Wide screens land on the Risk Room; phones keep the feed.
-  component: () => (
-    <Navigate to={typeof window !== "undefined" && window.matchMedia?.("(min-width: 1024px)").matches ? RISK_PATH : TAB_PATHS[0]} replace />
-  ),
-});
-
-const riskRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: RISK_PATH,
-  // Rendered by `RootLayout`.
-  component: () => null,
+  // Everyone lands on the Risk Room (it is a bottom-nav tab on phones; the feed is one tap away on desktop).
+  component: () => <Navigate to={RISK_PATH} replace />,
 });
 
 const tabRoutes = TABS.map((tab) =>
@@ -191,7 +183,7 @@ const tabRoutes = TABS.map((tab) =>
   }),
 );
 
-const routeTree = rootRoute.addChildren([indexRoute, riskRoute, ...tabRoutes]);
+const routeTree = rootRoute.addChildren([indexRoute, ...tabRoutes]);
 
 const router = createRouter({ routeTree, defaultNotFoundComponent: NotFound });
 

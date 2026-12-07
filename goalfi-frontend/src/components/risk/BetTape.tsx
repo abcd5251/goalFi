@@ -15,7 +15,7 @@ const fmtLine = (l: number) => {
   return v > 0 ? `+${v}` : `${v}`;
 };
 
-function Row({ row, fresh, nowMs, who }: { row: BetRow; fresh: boolean; nowMs: number; who: "you" | "sim" | null }) {
+function Row({ row, fresh, nowMs, who }: { row: BetRow; fresh: boolean; nowMs: number; who: "you" | "sim" | "live" }) {
   const b = row.data;
   const leg = b.legs[0];
   const info = useMatchInfo(leg.matchId);
@@ -29,8 +29,13 @@ function Row({ row, fresh, nowMs, who }: { row: BetRow; fresh: boolean; nowMs: n
     <li className={`grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-0.5 rounded-[8px] px-2 py-2 font-oxanium sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_72px_56px_72px_24px] ${fresh ? "motion-safe:animate-row-in" : ""}`}>
       <span className="flex min-w-0 items-center gap-1.5">
         <span className="truncate text-[13px] font-semibold text-[#F1F9FF]">{side}</span>
-        {who === "you" && <span className="shrink-0 rounded-full bg-risk-profit px-1.5 py-px text-[10px] font-bold text-[#060A14]">You</span>}
-        {who === "sim" && <span className="shrink-0 rounded-full border border-white/15 px-1.5 py-px text-[10px] font-medium text-[#9FBAD4]" title="Automated test-USDC bets from the market flow simulator">Simulated flow</span>}
+        {who === "you" ? (
+          <span className="shrink-0 rounded-full bg-risk-profit px-1.5 py-px text-[10px] font-bold text-[#060A14]">You</span>
+        ) : who === "sim" ? (
+          <span className="shrink-0 rounded-full border border-white/15 px-1.5 py-px text-[10px] font-medium text-[#9FBAD4]" title="Automated test-USDC bets from the market flow simulator">Simulated flow</span>
+        ) : (
+          <span className="shrink-0 rounded-full border border-white/15 px-1.5 py-px text-[10px] font-medium text-[#F1F9FF]" title="A bet placed by another wallet">Live user</span>
+        )}
       </span>
       <span className="col-span-2 order-last truncate text-[11px] text-[#9FBAD4] sm:order-none sm:col-span-1 sm:text-[12px]">{parlay ? "multi-match" : info.title}</span>
       <span className="text-right text-[13px] tabular-nums text-[#F1F9FF] sm:order-none">${usd(b.stake)}</span>
@@ -51,7 +56,7 @@ export function BetTape({ bets, fresh, nowMs }: { bets: BetRow[]; fresh: Readonl
     <section aria-label="Bet tape" className="rounded-[14px] border border-white/10 bg-risk-surface p-4">
       <div className="flex items-baseline justify-between">
         <h2 className="font-oxanium text-[15px] font-bold text-[#F1F9FF]">Bet tape</h2>
-        <span className="font-oxanium text-[11px] text-[#9FBAD4]">{bets.length} bets on-chain · newest first</span>
+        <span className="font-oxanium text-[11px] text-[#9FBAD4]">{bets.length === 1 ? "1 bet" : `${bets.length} bets`} on-chain · newest first</span>
       </div>
       {sorted.length === 0 ? (
         <p className="mt-3 font-oxanium text-[13px] text-[#9FBAD4]">
@@ -61,7 +66,7 @@ export function BetTape({ bets, fresh, nowMs }: { bets: BetRow[]; fresh: Readonl
       ) : (
         <ul className="mt-2 divide-y divide-white/5">
           {sorted.map((r) => (
-            <Row key={r.address} row={r} fresh={fresh.has(r.address)} nowMs={nowMs} who={me && String(r.data.owner) === String(me) ? "you" : flow.wallets.has(String(r.data.owner)) ? "sim" : null} />
+            <Row key={r.address} row={r} fresh={fresh.has(r.address)} nowMs={nowMs} who={me && String(r.data.owner) === String(me) ? "you" : flow.wallets.has(String(r.data.owner)) ? "sim" : "live"} />
           ))}
         </ul>
       )}

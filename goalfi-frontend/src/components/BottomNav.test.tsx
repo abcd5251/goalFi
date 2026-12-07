@@ -17,10 +17,10 @@ describe("BottomNav", () => {
   it("dismisses the bet confirmation when navigating to another tab", () => {
     render(<BottomNav />);
 
-    fireEvent.click(screen.getByRole("button", { name: /feed/i }));
+    fireEvent.click(screen.getByRole("button", { name: /match/i }));
 
     const state = useAppStore.getState();
-    expect(state.activeTab).toBe(0);
+    expect(state.activeTab).toBe(1);
     expect(state.betFlowOpen).toBe(false);
     expect(state.betFlowPhase).toBe("confirm");
     expect(state.betFlowNewOdds).toBeNull();

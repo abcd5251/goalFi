@@ -234,16 +234,20 @@ const Shell = ({
   topPadding?: number;
   showBack?: boolean;
 }) => (
-  <div
-    className="fixed left-0 right-0 top-0 bottom-[calc(70px+env(safe-area-inset-bottom,0px))] z-[55] flex flex-col items-center overflow-y-auto"
-    style={style}
-  >
-    <div className="relative flex w-full max-w-[430px] flex-col items-center px-4 pb-8" style={{ paddingTop: topPadding }}>
-      {showBack && <BackButton onClick={onBack} />}
-      <RulesButton />
-      {children}
+  <>
+    {/* Opaque floor: the gradient frame stops above the bottom nav, so the page underneath would show there. */}
+    <div className="fixed inset-0 z-[54] bg-[#071019]" aria-hidden />
+    <div
+      className="fixed left-0 right-0 top-0 bottom-[calc(70px+env(safe-area-inset-bottom,0px))] z-[55] flex flex-col items-center overflow-y-auto"
+      style={style}
+    >
+      <div className="relative flex w-full max-w-[430px] flex-col items-center px-4 pb-8" style={{ paddingTop: topPadding }}>
+        {showBack && <BackButton onClick={onBack} />}
+        <RulesButton />
+        {children}
+      </div>
     </div>
-  </div>
+  </>
 );
 
 // ── Single ───────────────────────────────────────────────────
@@ -302,7 +306,9 @@ export const BetSubmitted = ({
       </div>
 
       <div className="flex w-full flex-col items-center gap-2">
-        <StatusPill label="Match Status" value={matchStatus?.label} tone={matchStatus?.tone} />
+        {matchStatus?.label && matchStatus.label !== "—" && (
+          <StatusPill label="Match Status" value={matchStatus.label} tone={matchStatus.tone} />
+        )}
         <div className="flex w-full flex-col items-center gap-5 rounded-[10px] border-[0.5px] border-[rgba(241,249,255,0.07)] bg-[rgba(0,207,255,0.1)] pb-0 pt-4">
           <SummaryHeader title="Bet Summary" status={summaryPill.label} statusTone={summaryPill.tone} />
           <div className="flex w-full flex-col gap-8">

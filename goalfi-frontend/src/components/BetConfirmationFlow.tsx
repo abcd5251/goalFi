@@ -50,6 +50,8 @@ import { OnChainConfirmation } from "@/components/solana/OnChainConfirmation";
 
 /** Transaction signature per placed ticket (bet address). Module-level: the flow can remount after a bet. */
 const placedSignatures = new Map<string, string>();
+/** House worst case on the match before/after a placed ticket (base units), read off the preview at send time. */
+const placedWorstCase = new Map<string, { before: bigint; after: bigint }>();
 
 /** A pre-send check stopped the bet. Show the message on the banner when present. */
 class SlipBlockedError extends Error {
@@ -774,6 +776,8 @@ const BetConfirmationFlow = () => {
     enabled: betFlowOpen && betFlowMode === "place" && (betFlowPhase === "confirm" || betFlowPhase === "securing"),
   });
   const riskBlocked = riskPreview.status === "ready" && riskPreview.blocking;
+  const riskPreviewRef = useRef(riskPreview);
+  riskPreviewRef.current = riskPreview;
 
   const closeSlipForClosedMarket = useCallback((closedMatchIds: readonly string[]) => {
     const store = useAppStore.getState();
@@ -1151,6 +1155,9 @@ const BetConfirmationFlow = () => {
       });
       useAppStore.getState().setBetFlowTicketId(bet);
       placedSignatures.set(String(bet), signature);
+      const previewNow = riskPreviewRef.current;
+      const firstLeg = previewNow.status === "ready" ? previewNow.decision.legs[0] : undefined;
+      if (firstLeg) placedWorstCase.set(String(bet), { before: firstLeg.oldLoss, after: firstLeg.newLoss });
 
       setTxSubmitted(true);
     } catch (e: unknown) {
@@ -1491,6 +1498,7 @@ const BetConfirmationFlow = () => {
           </div>
         </div>
       )}
+      <div className="fixed inset-0 z-[54] bg-[#071019]" aria-hidden />
       <div
         className="fixed left-0 right-0 top-0 bottom-[calc(70px+env(safe-area-inset-bottom,0px))] z-[55] flex flex-col items-center"
         style={CONFIRM_BG_STYLE}
@@ -1843,7 +1851,12 @@ const BetConfirmationFlow = () => {
             onViewMatch={betFlowMatchId ? () => handleViewMatch(betFlowMatchId) : undefined}
             confirmation={
               betFlowMode === "place" ? (
-                <OnChainConfirmation signature={resolvedTicketId ? placedSignatures.get(String(resolvedTicketId)) : undefined} matchId={betFlowMatchId} />
+                <OnChainConfirmation
+                  signature={resolvedTicketId ? placedSignatures.get(String(resolvedTicketId)) : undefined}
+                  matchId={betFlowMatchId}
+                  worstCase={resolvedTicketId ? placedWorstCase.get(String(resolvedTicketId)) : undefined}
+                  onNavigate={closeBetFlow}
+                />
               ) : undefined
             }
             status={betFlowMode === "place" ? null : betFlowStatus}
@@ -1874,6 +1887,8 @@ const BetConfirmationFlow = () => {
                 <OnChainConfirmation
                   signature={resolvedTicketId ? placedSignatures.get(String(resolvedTicketId)) : undefined}
                   matchId={String(betFlowParlayLegs[0].matchId)}
+                  worstCase={resolvedTicketId ? placedWorstCase.get(String(resolvedTicketId)) : undefined}
+                  onNavigate={closeBetFlow}
                 />
               ) : undefined
             }

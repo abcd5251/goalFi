@@ -3,7 +3,7 @@ import { Eye, EyeSlash, Warning } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import { redLine, stateLabel } from "@/solana/risk";
 import type { Market } from "@/solana/sdk";
-import { cellName, compact, kickoffLabel, signedUsd, usd } from "./format";
+import { abbrTeam, cellName, compact, kickoffLabel, plural, shortTeam, signedUsd, usd } from "./format";
 
 export type CellChange = { delta: bigint; at: number };
 
@@ -157,17 +157,18 @@ export function ScoreGrid({
         <div className="min-w-0">
           <h2 className="truncate font-oxanium text-[20px] font-bold leading-tight text-[#F1F9FF] sm:text-[24px]">{title}</h2>
           <p className="mt-0.5 font-oxanium text-[12px] text-[#9FBAD4]">
-            {STATUS[market.status]} · {market.status === 2 ? `FT ${market.homeScore}–${market.awayScore}` : kickoffLabel(Number(market.kickoff), nowMs)} · {market.betCount} bets · ${usd(market.totalStake)} staked
+            {STATUS[market.status]} · {market.status === 2 ? `FT ${market.homeScore}–${market.awayScore}` : kickoffLabel(Number(market.kickoff), nowMs)} · {plural(market.betCount, "bet")} · ${usd(market.totalStake)} staked
           </p>
         </div>
         <button
           type="button"
           onClick={() => setShowValues((x) => !x)}
           aria-pressed={showValues}
+          title="Show the house profit or loss, in dollars, inside each score cell"
           className="flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1.5 font-oxanium text-[12px] text-[#F1F9FF] hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
         >
           {showValues ? <Eye size={14} aria-hidden /> : <EyeSlash size={14} aria-hidden />}
-          {showValues ? "Values on" : "Values off"}
+          {showValues ? "Hide $" : "Show $"}
         </button>
       </div>
 
@@ -187,11 +188,11 @@ export function ScoreGrid({
             <div className={`h-full rounded-full ${util > 80 ? "bg-risk-loss" : util > 50 ? "bg-risk-line" : "bg-risk-profit"}`} style={{ width: `${Math.min(100, util)}%` }} />
             <div className="absolute -top-1 right-0 h-4 w-[2px] rounded bg-risk-line" aria-hidden />
           </div>
-          <p className="mt-1 text-right font-oxanium text-[11px] text-[#9FBAD4]">{util.toFixed(1)}% of the limit used. place_bet refuses any bet that would cross it.</p>
+          <p className="mt-1 text-right font-oxanium text-[11px] text-[#9FBAD4]">{util.toFixed(1)}% of the limit used<span className="hidden sm:inline">. place_bet refuses any bet that would cross it.</span></p>
         </div>
       )}
 
-      <p className={`mt-2 h-4 font-oxanium text-[12px] text-[#9FBAD4] transition-opacity duration-300 ${changedCount > 0 ? "opacity-100" : "opacity-0"}`} role="status">
+      <p className={`mt-2 hidden h-4 font-oxanium text-[12px] sm:block text-[#9FBAD4] transition-opacity duration-300 ${changedCount > 0 ? "opacity-100" : "opacity-0"}`} role="status">
         {changedCount > 0 ? `A bet just landed: ${changedCount} of 39 states moved, biggest shown.` : ""}
       </p>
       {/* Readout */}
@@ -209,8 +210,11 @@ export function ScoreGrid({
       {/* Grid */}
       <div className="mt-3">
         <div className="mb-1 grid grid-cols-[34px_repeat(6,minmax(0,1fr))] gap-1 sm:grid-cols-[64px_repeat(6,minmax(0,1fr))] sm:gap-1.5">
-          <span className="truncate text-right font-oxanium text-[10px] text-[#9FBAD4]" title={`${home} goals`}>{home} ↓</span>
-          <span className="col-span-6 truncate text-center font-oxanium text-[11px] text-[#9FBAD4]">{away} goals →</span>
+          <span className="truncate text-right font-oxanium text-[10px] text-[#9FBAD4]" title={`${home} goals (rows)`}>
+            <span className="sm:hidden">{abbrTeam(home)}</span>
+            <span className="hidden sm:inline">{shortTeam(home)}</span> ↓
+          </span>
+          <span className="col-span-6 truncate text-center font-oxanium text-[11px] text-[#9FBAD4]" title={`${away} goals (columns)`}>{shortTeam(away)} goals →</span>
         </div>
         <div className="relative grid grid-cols-[34px_repeat(6,minmax(0,1fr))] gap-1 sm:grid-cols-[64px_repeat(6,minmax(0,1fr))] sm:gap-1.5" role="group" aria-label={`House P&L by final score, ${home} goals down, ${away} goals across`}>
           <span />

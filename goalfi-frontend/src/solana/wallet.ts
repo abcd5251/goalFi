@@ -3,7 +3,7 @@
  *
  * Two ways in, mirroring the EVM app's "email embedded wallet" onboarding:
  *  - Wallet Standard (Phantom, Solflare, Backpack, ...) via @solana/kit-plugin-wallet
- *  - an instant Demo Wallet: a devnet burner key kept in this browser, topped up with a little
+ *  - an instant Demo Wallet: a burner key kept in this browser, topped up with a little
  *    SOL by the keeper's gas station so a first-time visitor can bet in one click.
  *
  * State lives in a zustand store so hooks, services and plain functions share one wallet.
@@ -110,7 +110,7 @@ function loadDemoKey(): Uint8Array {
   return bytes;
 }
 
-/** Ask the keeper's devnet gas station for a little SOL (fees + bet account rent). Best effort. */
+/** Ask the keeper's gas station for a little SOL (fees + bet account rent). Best effort. */
 export async function requestGas(addr: Address): Promise<boolean> {
   try {
     const res = await fetch(`${GAS_STATION}/fund`, {

@@ -119,7 +119,7 @@ export function useVaultPlaceBet() {
   return { placeBet, hash: tx.hash, isPending: tx.isPending, error: tx.error, receipt: tx.receipt, reset: tx.reset, smartAccount: undefined };
 }
 
-/** Test USDC from the devnet faucet (1,000 per call). */
+/** Test USDC from the faucet (1,000 per call). */
 export function useFaucet() {
   const tx = useSolanaTx();
   const claim = () => tx.run(async () => faucetIxs(currentSigner()));

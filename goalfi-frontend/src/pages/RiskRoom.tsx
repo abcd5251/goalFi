@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useRouter } from "@tanstack/react-router";
-import { ArrowClockwise, ArrowSquareOut, PlugsConnected, Wallet } from "@phosphor-icons/react";
+import { ArrowClockwise, ArrowSquareOut, CaretDown, PlugsConnected, Wallet } from "@phosphor-icons/react";
 import { useAppStore } from "@/store/useAppStore";
 import { RPC_URL, useRiskBook } from "@/hooks/useRiskBook";
 import { SOLANA_CLUSTER, disconnectWallet, useSolanaWallet } from "@/solana/wallet";
@@ -13,7 +13,7 @@ import { LiveBadge } from "@/components/risk/LiveBadge";
 import { MarketRail } from "@/components/risk/MarketRail";
 import { ScoreGrid } from "@/components/risk/ScoreGrid";
 import { WhatIf } from "@/components/risk/WhatIf";
-import { usd } from "@/components/risk/format";
+import { shortTeam, usd } from "@/components/risk/format";
 import { useMatchInfo } from "@/components/risk/useMatchInfo";
 
 const NAV = [
@@ -25,20 +25,27 @@ const NAV = [
   { label: "Profile", tab: 4 },
 ] as const;
 
-const TIER_NAME = { maximum: "Maximum protection", standard: "Standard", reduced: "Reduced", shared: "Shared" } as const;
 
 function Bone({ className }: { className: string }) {
   return <div className={`rounded-[8px] bg-white/[0.06] motion-safe:animate-pulse ${className}`} aria-hidden />;
 }
 
-function Kpi({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: "loss" | "profit" }) {
+function Kpi({ label, value, sub, tone, hint }: { label: string; value: string; sub?: string; tone?: "loss" | "warn"; hint?: string }) {
   return (
-    <div className="rounded-[12px] border border-white/10 bg-risk-surface px-4 py-2">
+    <div className="rounded-[12px] border border-white/10 bg-risk-surface px-3.5 py-2.5 lg:px-4" title={hint}>
       <div className="font-oxanium text-[11px] font-semibold uppercase tracking-[0.1em] text-[#9FBAD4]">{label}</div>
-      <div className={`mt-1 truncate font-oxanium text-[22px] font-bold leading-none tabular-nums sm:text-[24px] ${tone === "loss" ? "text-risk-loss" : tone === "profit" ? "text-risk-profit" : "text-[#F1F9FF]"}`}>{value}</div>
-      <div className="mt-1 truncate font-oxanium text-[11px] text-[#9FBAD4]">{sub ?? " "}</div>
+      <div className={`mt-1 truncate font-oxanium text-[22px] font-bold leading-none tabular-nums sm:text-[24px] ${tone === "loss" ? "text-risk-loss" : tone === "warn" ? "text-risk-line" : "text-[#F1F9FF]"}`}>{value}</div>
+      <div className="mt-1 min-h-[2.4em] font-oxanium text-[11px] leading-[1.2] text-[#9FBAD4]">{sub ?? " "}</div>
     </div>
   );
+}
+
+/** Compact dollar amount for context lines: $24.9k, $1.2M. */
+function usdShort(base: bigint): string {
+  const v = Number(base) / 1e6;
+  if (v >= 1_000_000) return `$${(v / 1_000_000).toFixed(1)}M`;
+  if (v >= 10_000) return `$${(v / 1000).toFixed(1)}k`;
+  return `$${v.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
 }
 
 function WalletPill() {
@@ -63,10 +70,45 @@ function WalletPill() {
 }
 
 const STEPS = [
-  { n: "1", t: "Bet", d: "Pick a result. The stake and odds go to the GoalFi program on Solana." },
-  { n: "2", t: "39-state book updates in the same tx", d: "The house P&L for every final score (0-0 to 5-5 plus 6+ tails) is rewritten atomically." },
-  { n: "3", t: "Program refuses breaches", d: "place_bet rejects any bet whose worst case would exceed TVL × α × λ(kickoff)." },
+  { n: "1", t: "You bet", d: "Pick a result. Stake and odds go straight to the GoalFi program on Solana." },
+  { n: "2", t: "The risk book updates", d: "In the same transaction, the house profit or loss for all 39 final scores is rewritten. Opposite bets cancel out." },
+  { n: "3", t: "Over the red line? Refused", d: "The program rejects any bet that would push the worst case past the limit for that match." },
 ] as const;
+
+function HowItWorks() {
+  const [open, setOpen] = useState(() => typeof window !== "undefined" && !!window.matchMedia?.("(min-width: 1024px)").matches);
+  return (
+    <section aria-label="How it works" className="rounded-[12px] border border-white/10 bg-risk-surface px-4 py-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          className="flex items-center gap-1.5 font-oxanium text-[12px] font-semibold uppercase tracking-[0.12em] text-[#9FBAD4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white lg:pointer-events-none"
+        >
+          How it works
+          <CaretDown size={12} weight="bold" className={`transition-transform lg:hidden ${open ? "rotate-180" : ""}`} aria-hidden />
+        </button>
+        <a href={explorerAddress(deployment.programId)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-oxanium text-[12px] font-semibold text-risk-profit hover:underline">
+          View program <ArrowSquareOut size={12} aria-hidden />
+        </a>
+      </div>
+      {open && (
+        <ol className="mt-2.5 grid gap-2.5 pb-1 md:grid-cols-3 md:gap-4">
+          {STEPS.map((st) => (
+            <li key={st.n} className="flex gap-2.5">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-white/20 font-oxanium text-[11px] font-bold text-[#F1F9FF]" aria-hidden>{st.n}</span>
+              <div>
+                <div className="font-oxanium text-[13px] font-semibold text-[#F1F9FF]">{st.t}</div>
+                <p className="mt-0.5 font-oxanium text-[12px] leading-snug text-[#9FBAD4]">{st.d}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
 
 function useNow(ms: number) {
   const [now, setNow] = useState(() => Date.now());
@@ -85,24 +127,38 @@ const RiskRoomPage = () => {
   const requestMatchDetail = useAppStore((s) => s.requestMatchDetail);
   const router = useRouter();
 
-  const sorted = useMemo(
-    () =>
-      [...markets].sort((a, b) => {
-        const ao = a.data.status <= 1 ? 0 : 1;
-        const bo = b.data.status <= 1 ? 0 : 1;
-        if (ao !== bo) return ao - bo;
-        if (a.data.maxLoss !== b.data.maxLoss) return a.data.maxLoss > b.data.maxLoss ? -1 : 1;
-        return Number(a.data.kickoff - b.data.kickoff);
-      }),
-    [markets],
-  );
+  // Exposed, soonest-first at first sight; after that the order is frozen so nothing jumps under the user's cursor.
+  // Markets that appear later are appended.
+  const order = useRef<string[]>([]);
+  const sorted = useMemo(() => {
+    const initial = (a: (typeof markets)[number], b: (typeof markets)[number]) => {
+      const ao = a.data.status <= 1 ? 0 : 1;
+      const bo = b.data.status <= 1 ? 0 : 1;
+      if (ao !== bo) return ao - bo;
+      if (a.data.maxLoss !== b.data.maxLoss) return a.data.maxLoss > b.data.maxLoss ? -1 : 1;
+      return Number(a.data.kickoff - b.data.kickoff);
+    };
+    const known = new Map(order.current.map((a, i) => [a, i]));
+    const seen = markets.filter((m) => known.has(m.address)).sort((a, b) => known.get(a.address)! - known.get(b.address)!);
+    const fresh = markets.filter((m) => !known.has(m.address)).sort(initial);
+    const out = [...seen, ...fresh];
+    order.current = out.map((m) => m.address);
+    return out;
+  }, [markets]);
 
   const [pick, setPick] = useState<string | null>(null);
   const [cellSel, setCellSel] = useState<Record<string, number>>({});
-  // Deep link from the bet receipt: /risk?market=<matchId> selects that match until the user picks another.
+  // Deep link from the bet receipt / vault: /risk?market=<matchId> selects that match until the user picks another.
   const [linked] = useState(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("market")));
+  // Selection changes only on a click or a deep link: the first choice is pinned and then never re-derived.
+  const [pinned, setPinned] = useState<string | null>(null);
+  useEffect(() => {
+    if (pinned || sorted.length === 0) return;
+    const l = linked ? sorted.find((m) => String(m.data.matchId) === linked) : undefined;
+    setPinned((l ?? sorted[0]).address);
+  }, [pinned, sorted, linked]);
   const current =
-    sorted.find((m) => m.address === pick) ??
+    sorted.find((m) => m.address === (pick ?? pinned)) ??
     (linked ? sorted.find((m) => String(m.data.matchId) === linked) : undefined) ??
     sorted[0] ??
     null;
@@ -160,9 +216,9 @@ const RiskRoomPage = () => {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
+      <main className="mx-auto flex max-w-[1440px] flex-col px-4 sm:px-6 lg:px-8">
         {/* Hero */}
-        <section className="pb-3 pt-4 lg:pt-4">
+        <section className="order-1 pb-3 pt-3 lg:pt-4">
           <div className="flex flex-wrap items-center justify-between gap-2 lg:hidden">
             <p className="font-oxanium text-[12px] font-semibold uppercase tracking-[0.14em] text-risk-profit">Risk Room</p>
             <div className="flex items-center gap-2"><LiveBadge conn={conn} slot={book.slot} /><WalletPill /></div>
@@ -170,12 +226,9 @@ const RiskRoomPage = () => {
           <div className="mt-2 flex flex-col gap-3 lg:mt-0 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
             <div className="min-w-0">
               <p className="hidden font-oxanium text-[12px] font-semibold uppercase tracking-[0.14em] text-risk-profit lg:block">Risk Room</p>
-              <h1 className="max-w-[26ch] font-oxanium text-[26px] font-bold leading-[1.1] tracking-tight text-[#F1F9FF] sm:max-w-[34ch] lg:mt-1 lg:max-w-[56ch] lg:text-[26px]">
+              <h1 className="max-w-[30ch] font-oxanium text-[20px] font-bold leading-[1.15] tracking-tight text-[#F1F9FF] sm:text-[26px] sm:max-w-[34ch] lg:mt-1 lg:max-w-[56ch] lg:text-[26px]">
                 Every bet on GoalFi updates a public, on-chain risk book. <span className="text-risk-profit">Watch it live.</span>
               </h1>
-              <p className="mt-1.5 max-w-[70ch] font-oxanium text-[13px] leading-snug text-[#9FBAD4] lg:hidden">
-                Each match holds the house P&L for all 39 possible results. A bet is only accepted if the worst case stays under the red line, and opposite bets cancel out.
-              </p>
             </div>
             {current && (
               <button
@@ -184,25 +237,53 @@ const RiskRoomPage = () => {
                   requestMatchDetail(String(current.data.matchId), "Market");
                   router.history.push(`/match?fixture=${encodeURIComponent(String(current.data.matchId))}`);
                 }}
-                className="inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-full bg-risk-profit px-5 py-2.5 font-oxanium text-[14px] font-bold text-[#060A14] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white lg:self-auto"
+                className="inline-flex shrink-0 items-center justify-center gap-2 self-stretch rounded-full bg-risk-profit px-5 py-2 sm:self-start lg:py-2.5 font-oxanium text-[14px] font-bold text-[#060A14] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white lg:self-auto"
               >
-                Place a bet on this match →
+                Bet on {info.home && info.away ? `${shortTeam(info.home)} v ${shortTeam(info.away)}` : "this match"} →
               </button>
             )}
           </div>
-          <div className="mt-3 grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-3">
-            {loaded && vault ? (
-              <>
-                <Kpi label="Vault TVL" value={`$${usd(vault.tvl, 0)}`} sub={`NAV ${vault.nav.toFixed(4)} · ${vault.utilizationPct.toFixed(1)}% locked`} />
-                <Kpi label="Open liability" value={`$${usd(vault.vault.locked, 0)}`} sub="Σ worst case of every open match" tone={vault.vault.locked > 0n ? "loss" : undefined} />
-                <Kpi label="Worst case" value={worstMarket.v > 0n ? `−$${usd(worstMarket.v, 0)}` : "$0"} sub={worstMarket.m ? worstInfo.title : "No exposure yet"} tone={worstMarket.v > 0n ? "loss" : undefined} />
-                <Kpi label="Reserve health" value={`${tier?.healthPct.toFixed(1)}%`} sub={tier ? `${TIER_NAME[tier.tier]} · $${usd(vault.vault.reserve, 0)} reserve` : undefined} tone="profit" />
-              </>
-            ) : (
-              [0, 1, 2, 3].map((i) => <Bone key={i} className="h-[76px] lg:h-[84px]" />)
-            )}
-          </div>
         </section>
+
+        <section aria-label="Key numbers" className="order-3 mb-3 grid grid-cols-2 gap-2.5 lg:order-2 lg:mb-3 lg:grid-cols-4 lg:gap-3">
+          {loaded && vault ? (
+            <>
+              <Kpi label="Vault pool" value={`$${usd(vault.tvl, 0)}`} sub={`LP money behind every bet · ${vault.utilizationPct.toFixed(1)}% in use`} />
+              <Kpi
+                label="Most the house can lose"
+                value={`$${usd(vault.vault.locked, 0)}`}
+                sub={`of a ${usdShort(vault.tvl)} pool${vault.tvl > 0n ? ` (${(Number((vault.vault.locked * 10_000n) / vault.tvl) / 100).toFixed(1)}%)` : ""} if every open match ends at its worst score`}
+                tone={vault.tvl > 0n && vault.vault.locked * 2n > vault.tvl ? "loss" : undefined}
+                hint="Sum of the worst case of every open match"
+              />
+              <Kpi
+                label="Riskiest match"
+                value={worstMarket.v > 0n ? `$${usd(worstMarket.v, 0)}` : "None yet"}
+                sub={worstMarket.m ? `${worstInfo.title}, biggest single-match loss` : "No open bets, so nothing at risk"}
+                hint="The open match with the largest worst-case loss"
+              />
+              <Kpi
+                label="Safety reserve"
+                value={vault.vault.reserve > 0n ? `$${usd(vault.vault.reserve, 0)}` : "Empty"}
+                sub={
+                  vault.vault.reserve > 0n
+                    ? `${tier?.healthPct.toFixed(1)}% of the pool. Absorbs losses after the first 3% LP layer`
+                    : `Fills from ${vault.vault.reserveShareBps / 100}% of house profit`
+                }
+                tone={tier?.tier === "reduced" ? "warn" : undefined}
+                hint="A buffer funded by house profit that absorbs losses before most LPs do"
+              />
+            </>
+          ) : (
+            [0, 1, 2, 3].map((i) => <Bone key={i} className="h-[92px]" />)
+          )}
+        </section>
+
+        {loaded && (
+          <div className="order-4 mb-3 lg:order-3 lg:mb-4">
+            <HowItWorks />
+          </div>
+        )}
 
         {/* Offline banner (data kept on screen) */}
         {conn === "offline" && loaded && (
@@ -246,7 +327,7 @@ const RiskRoomPage = () => {
         )}
 
         {loaded && current && (
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[260px_minmax(0,1fr)] lg:items-start xl:grid-cols-[300px_minmax(0,1fr)_340px]">
+          <div className="order-2 mb-4 grid grid-cols-[minmax(0,1fr)] gap-3 lg:order-4 lg:gap-4 lg:grid-cols-[260px_minmax(0,1fr)] lg:items-start xl:grid-cols-[300px_minmax(0,1fr)_340px]">
             <div className="lg:sticky lg:top-[72px] lg:row-span-3 xl:row-span-1">
               <MarketRail markets={sorted} tvl={vault?.tvl ?? 0n} nowMs={nowMs} selected={current.address} onSelect={setPick} />
             </div>
@@ -278,27 +359,6 @@ const RiskRoomPage = () => {
           </div>
         )}
 
-        {loaded && (
-          <section aria-label="How it works" className="mt-6 rounded-[14px] border border-white/10 bg-risk-surface p-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="font-oxanium text-[12px] font-semibold uppercase tracking-[0.12em] text-[#9FBAD4]">How it works</h2>
-              <a href={explorerAddress(deployment.programId)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-oxanium text-[12px] font-semibold text-risk-profit hover:underline">
-                View the program on Solana Explorer <ArrowSquareOut size={12} aria-hidden />
-              </a>
-            </div>
-            <ol className="mt-3 grid gap-3 md:grid-cols-3">
-              {STEPS.map((st) => (
-                <li key={st.n} className="flex gap-3">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/20 font-oxanium text-[12px] font-bold text-[#F1F9FF]" aria-hidden>{st.n}</span>
-                  <div>
-                    <div className="font-oxanium text-[14px] font-semibold text-[#F1F9FF]">{st.t}</div>
-                    <p className="mt-0.5 font-oxanium text-[12px] leading-snug text-[#9FBAD4]">{st.d}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </section>
-        )}
       </main>
     </div>
   );

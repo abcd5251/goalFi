@@ -62,7 +62,7 @@ const SolanaConnectModal = () => {
         <div className="px-6 pt-6 pb-8">
           <h2 className="font-oxanium text-[22px] font-bold text-[#F1F9FF]">Connect to GoalFi</h2>
           <p className="mt-1 font-oxanium text-[13px] text-[#9FBAD4]">
-            Bets settle on Solana {SOLANA_CLUSTER === "devnet" ? "devnet" : "localnet"} in USDC.
+            Bets settle on Solana {SOLANA_CLUSTER} in USDC.
           </p>
 
           <button
@@ -80,7 +80,7 @@ const SolanaConnectModal = () => {
                 {busy === "demo" ? "Creating…" : "Play instantly (Demo Wallet)"}
               </span>
               <span className="block font-oxanium text-[12px] text-[#9FBAD4]">
-                No install. A devnet key stays in this browser; gas is sponsored.
+                No install. A throwaway key stays in this browser; gas is sponsored.
               </span>
             </span>
           </button>

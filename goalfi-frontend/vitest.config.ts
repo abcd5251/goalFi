@@ -6,6 +6,8 @@ export default defineConfig({
   plugins: [react()],
   test: {
     environment: "jsdom",
+    // The legacy risk-engine client has no default host; its URL-shape tests need one.
+    env: { VITE_RISK_ENGINE_BASE: "https://dev.goalfi.io/vault/v6/risk-engine" },
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.{test,spec}.{ts,tsx}"],

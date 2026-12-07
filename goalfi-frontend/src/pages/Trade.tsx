@@ -11,9 +11,9 @@ import {
   isBettingClosed,
   getMatchStatusInfo,
 } from "@/lib/timeUtils";
-import { getOutrightMarkets, getBuzzTopics, type OutrightMarket } from "@/lib/api";
+import { getOutrightMarkets, type OutrightMarket } from "@/lib/api";
 import { isEndpointUnavailable } from "@/lib/apiHttpError";
-import { type BuzzTopic, type FeedItem, type Match } from "@/types/domain";
+import { type FeedItem, type Match } from "@/types/domain";
 import { computeCombinedOdds, isSignableParlayLegCount } from "@/lib/parlayUtils";
 import { applyQuoteOddsToCart } from "@/lib/parlayCartOdds";
 import { useParlayQuote } from "@/hooks/useParlayQuote";
@@ -458,7 +458,6 @@ const TradeHall = () => {
   const [outrightsFailed, setOutrightsFailed] = useState(false);
   /** 404/501 means the route was never built, not that the request broke: `/trade/outrights` is a 404, not a breakage. */
   const [outrightsAbsent, setOutrightsAbsent] = useState(false);
-  const [_buzzTopics, setBuzzTopics] = useState<BuzzTopic[]>([]);
   const [selectedOutright, setSelectedOutright] = useState<OutrightMarket | null>(null);
   const [showOutrightsSheet, setShowOutrightsSheet] = useState(false);
 
@@ -494,18 +493,11 @@ const TradeHall = () => {
     [openDrawer],
   );
 
+  // Outrights are only shown in their sheet, so fetch on first open: most backends do not serve the
+  // route yet and an eager call logged a 404 on every Trade load.
   useEffect(() => {
-    loadOutrightMarkets();
-    getBuzzTopics()
-      .then(({ topics }) => setBuzzTopics(topics))
-      .catch((error) => {
-        if (isEndpointUnavailable(error)) {
-          console.info("[Trade] buzz topics endpoint not available on this backend.");
-          return;
-        }
-        console.error(error);
-      });
-  }, [loadOutrightMarkets]);
+    if (showOutrightsSheet) loadOutrightMarkets();
+  }, [showOutrightsSheet, loadOutrightMarkets]);
 
   useEffect(() => {
     if (segment === "Outrights") {

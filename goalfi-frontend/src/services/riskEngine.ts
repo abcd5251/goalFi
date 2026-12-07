@@ -7,14 +7,15 @@ import {
 } from "@/lib/betMarketEncoding";
 import { parseProfileResponse, profileSchemas } from "@/lib/profileValidation";
 import { reportFallback } from "@/lib/fallback";
+import { ApiHttpError } from "@/lib/apiHttpError";
 import { fetchWithTimeout } from "@/lib/fetchWithTimeout";
 import { MIN_ODDS_SCALED, coerceScaledOdds, decimalToScaledOdds, parseStakeBaseUnits, type ScaledOdds } from "@/lib/odds";
 
-const DEFAULT_RISK_ENGINE_BASE = "https://dev.goalfi.io/vault/v6/risk-engine";
-if (!import.meta.env.VITE_RISK_ENGINE_BASE) {
-  reportFallback("risk-engine-base", `VITE_RISK_ENGINE_BASE unset, using ${DEFAULT_RISK_ENGINE_BASE}`);
-}
-const RISK_ENGINE_BASE = import.meta.env.VITE_RISK_ENGINE_BASE || DEFAULT_RISK_ENGINE_BASE;
+/**
+ * The legacy EVM risk engine. The Solana build prices and books on-chain (`@/solana/quotes`), so there is
+ * no default host: unset means "not served here" and calls fail as an unavailable endpoint, with no network call.
+ */
+const RISK_ENGINE_BASE: string | undefined = import.meta.env.VITE_RISK_ENGINE_BASE || undefined;
 
 type JsonInteger = string | number | bigint;
 const FALLBACK_WALLET = "0x0000000000000000000000000000000000000000" as const;
@@ -392,6 +393,7 @@ export function parseStakeCounterOffer(error: unknown): bigint | null {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  if (!RISK_ENGINE_BASE) throw new ApiHttpError(501, "Risk engine is not configured for this deployment", path);
   const res = await fetchWithTimeout(`${RISK_ENGINE_BASE}${path}`, {
     headers: {
       "Content-Type": "application/json",
