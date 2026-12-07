@@ -64,3 +64,16 @@ Frontend: `goalfi-frontend/src/solana/risk.test.ts` mirrors the `math.rs` vector
 - Missing: the new withdrawal dust guard (`withdraw_leaves_valid_supply`); a UI that offers "withdraw max" should account for it.
 - `parlaySlices` does not fix the `v` array at 8 entries as Rust does (equivalent for up to 5 legs).
 - `exitFeeBps` and `lambdaBps` use JS `Number` arithmetic; results match for in-range inputs, but it is not bit-for-bit u128 arithmetic.
+
+
+## Hackathon additions to the program
+
+New on-chain behaviour written during the hackathon (program `goalfi_vault`, no `Config`/account layout change, instruction args unchanged, so the Codama client stays compatible):
+
+1. **Netting rebate (risk-aware pricing) in `place_bet`.** After booking a single at the quoted payout, if the bet strictly reduces the match's `max_loss`, the program improves the payout on the profit part only:
+   `rebate_bps = min(MAX_REBATE_BPS = 150, reduction x REBATE_SLOPE_BPS(300) / red_line)`, `extra = floor(profit x bps / 10000)` (floors toward the vault).
+   Safety bound: `extra` is clamped to `rebate_headroom` = min over the bet's winning states of `(cell + old_loss)`. Losing cells do not change and every winning cell stays at or above `-old_loss`, so a rebated bet can never raise `max_loss` above its pre-bet value. Bets that add or keep risk get no rebate. The final payout (quoted + rebate) is what the Bet account, slot payout, matrix and `locked` carry. Code: `math.rs` `rebate_headroom`, `netting_rebate`, `book_single`.
+2. **Exposure deltas in events.** `BetPlaced` now carries `max_loss_before`, `max_loss_after` (replaces `match_max_loss`), `red_line`, `rebate_bps`, final `payout`. `ParlayPlaced` adds `payout`, summed per-leg `max_loss_before` / `max_loss_after` and the tightest leg's `red_line`.
+3. **Hardening.** `settle_market` requires `now >= kickoff` (new error `MarketNotStarted`, appended so existing codes are unchanged; `void_market` still allowed any time). `max_odds_age` must be within 60..=3600 s in `initialize` and `update_config`; `reserve_share_bps <= 10000` in `initialize` as well. `update_odds` kickoff movement is deliberately unchanged (oracle trust, see findings above).
+
+Tests: `cargo test` 22 passed (18 earlier + `rebate_vectors`, `rebate_zero_when_risk_added`, `rebate_hedge_gets_improved_payout`, `prop_rebate_never_increases_max_loss`: 1,500 random books, asserts a rebated bet never lifts `max_loss`, no rebate when risk is added, bps <= MAX, rounding). Frontend `src/solana/risk.test.ts` 36 passed (5 new, same vectors); `tsc -p tsconfig.app.json` clean. `solana/scripts/demo.ts` on a fresh localnet running the rebuilt `.so`: hedge bet booked at 237.32 vs 237.25 quoted, still reduces max_loss, risk-adding bet unrebated, pre-kickoff settle refused (error 6020), prints ALL GOOD.

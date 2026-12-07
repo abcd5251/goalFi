@@ -198,6 +198,18 @@ export function RiskPreviewPanel({
 
       <p className="mt-2 font-oxanium text-[12px] leading-[18px] text-foreground">{sentence}</p>
 
+      {!refused && !isParlay && decision.rebateBps > 0n && (
+        <div className="mt-2 rounded-[8px] bg-risk-live/10 p-2.5 ring-1 ring-inset ring-risk-live/30" data-testid="netting-rebate">
+          <p className="font-oxanium text-[12px] font-semibold leading-[18px] text-primary">
+            Netting rebate +{(Number(decision.rebateBps) / 100).toFixed(2)}%
+          </p>
+          <p className="font-oxanium text-[11px] leading-[16px] text-muted-foreground">
+            The program pays you better odds because your bet reduces house risk. Payout {usd(decision.basePayout)} →{" "}
+            <span className="font-semibold text-foreground">{usd(decision.payout)} USDC</span>.
+          </p>
+        </div>
+      )}
+
       {refused && (
         <div className="mt-3 rounded-[8px] bg-risk-loss/10 p-2.5 ring-1 ring-inset ring-risk-loss/30" role="alert">
           <p className="font-oxanium text-[12px] leading-[18px] text-foreground">

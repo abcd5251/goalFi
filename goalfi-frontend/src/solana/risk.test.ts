@@ -20,6 +20,9 @@ import {
   lambdaBps,
   maxAcceptedStake,
   maxLoss,
+  MAX_REBATE_BPS,
+  nettingRebate,
+  rebateHeadroom,
   parlayCap,
   parlaySlices,
   payoutFor,
@@ -346,5 +349,45 @@ describe("handicap line convention", () => {
     expect(programLine(MARKET_OVER_UNDER, 1, 2500)).toBe(2500);
     expect(programLine(MARKET_1X2, 2, 0)).toBe(0);
     expect(payoutFor(10n * U, 1_850n)).toBe(18_500_000n);
+  });
+});
+
+describe("netting rebate (vectors identical to math.rs rebate_* tests)", () => {
+  const MAXH = (1n << 63n) - 1n;
+  it("zero when the bet adds or keeps risk, or inputs are degenerate", () => {
+    expect(nettingRebate(100n * U, 50n * U, 50n * U, 1_000n * U, MAXH)).toEqual([0n, 0n]);
+    expect(nettingRebate(100n * U, 50n * U, 60n * U, 1_000n * U, MAXH)).toEqual([0n, 0n]);
+    expect(nettingRebate(100n * U, 50n * U, 10n * U, 0n, MAXH)).toEqual([0n, 0n]);
+    expect(nettingRebate(0n, 50n * U, 10n * U, 1_000n * U, MAXH)).toEqual([0n, 0n]);
+  });
+  it("scales with the share of the red line freed and is capped at MAX_REBATE_BPS", () => {
+    expect(nettingRebate(100n * U, 100n * U, 0n, 1_000n * U, MAXH)).toEqual([30n, 300_000n]);
+    expect(nettingRebate(100n * U, 600n * U, 0n, 1_000n * U, MAXH)).toEqual([150n, 1_500_000n]);
+    expect(nettingRebate(100n * U, 5_000n * U, 0n, 1_000n * U, MAXH)).toEqual([150n, 1_500_000n]);
+    expect(MAX_REBATE_BPS).toBe(150n);
+  });
+  it("rounds towards the vault and clamps to the headroom", () => {
+    expect(nettingRebate(33n, 600n * U, 0n, 1_000n * U, MAXH)).toEqual([0n, 0n]);
+    expect(nettingRebate(1_000_001n, 600n * U, 0n, 1_000n * U, MAXH)).toEqual([149n, 15_000n]);
+    expect(nettingRebate(100n * U, 600n * U, 0n, 1_000n * U, 1_000_000n)).toEqual([100n, 1_000_000n]);
+  });
+  it("a hedge gets a better payout and never raises max_loss (mirrors rebate_hedge_gets_improved_payout)", () => {
+    const home = winMask(MARKET_1X2, 0, 0);
+    const book = applyToMatrix(empty(), home, 100n * U, 100n * U); // house short 100
+    const tvl = 10_000n * U; // red line far away (kickoff in 2 days: 2,000 USDC)
+    const leg: LegInput = { marketType: MARKET_1X2, selection: 2, line: 0, odds: 2_000n, matrix: book, secsToKickoff: 200_000 };
+    const d = wouldAccept({ leg, stake: 100n * U, tvl, locked: 100n * U });
+    expect(d.kind).toBe("reduces");
+    expect(d.rebateBps).toBeGreaterThan(0n);
+    expect(d.rebateBps).toBeLessThanOrEqual(MAX_REBATE_BPS);
+    expect(d.payout).toBeGreaterThan(d.basePayout);
+    expect(d.legs[0].newLoss).toBeLessThanOrEqual(d.legs[0].oldLoss);
+    expect(rebateHeadroom(d.legs[0].matrixAfter, d.legs[0].mask, d.legs[0].oldLoss)).toBeGreaterThanOrEqual(0n);
+  });
+  it("risk-adding single is priced as before", () => {
+    const leg: LegInput = { marketType: MARKET_1X2, selection: 0, line: 0, odds: 2_000n, matrix: empty(), secsToKickoff: 200_000 };
+    const d = wouldAccept({ leg, stake: 100n * U, tvl: 10_000n * U, locked: 0n });
+    expect(d.rebateBps).toBe(0n);
+    expect(d.payout).toBe(d.basePayout);
   });
 });

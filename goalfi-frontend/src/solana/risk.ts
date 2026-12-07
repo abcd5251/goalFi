@@ -284,13 +284,20 @@ export interface LegRisk {
   accepted: boolean;
   /** Program error this leg raises, if refused. */
   error: number | null;
+  /** Netting rebate on the profit part (effective bps) and its size in base units (singles only). */
+  rebateBps: bigint;
+  rebate: bigint;
 }
 
 export interface RiskDecision {
   accepted: boolean;
   kind: RiskVerdictKind;
   error: number | null;
+  /** Final payout the program books (includes the netting rebate for singles). */
   payout: bigint;
+  /** Payout at the quoted odds, before the rebate. */
+  basePayout: bigint;
+  rebateBps: bigint;
   legs: LegRisk[];
 }
 
@@ -317,15 +324,54 @@ export function checkRisk(oldLoss: bigint, newLoss: bigint, limit: bigint, locke
   return null;
 }
 
-function bookLeg(leg: LegInput, stakeIn: bigint, liability: bigint, tvl: bigint, locked: bigint): LegRisk {
+// ── netting rebate (math.rs: MAX_REBATE_BPS, REBATE_SLOPE_BPS, rebate_headroom, netting_rebate) ──
+
+/** Largest rebate on the profit part of a payout: +1.50%. */
+export const MAX_REBATE_BPS = 150n;
+/** bps of rebate per 1.0x of the red line freed (300 => freeing half the red line earns the max). */
+export const REBATE_SLOPE_BPS = 300n;
+
+/** `rebate_headroom`: extra liability the winning cells can absorb before max_loss would exceed `oldLoss`. */
+export function rebateHeadroom(matrix: bigint[], mask: boolean[], oldLoss: bigint): bigint {
+  let room: bigint | null = null;
+  matrix.forEach((cell, s) => {
+    if (mask[s]) {
+      const r = cell + oldLoss;
+      room = room === null || r < room ? r : room;
+    }
+  });
+  return room === null || room < 0n ? 0n : room;
+}
+
+/** `netting_rebate`: [effective bps, extra payout]. Zero unless the bet strictly reduces max_loss. Floors. */
+export function nettingRebate(profit: bigint, oldLoss: bigint, newLoss: bigint, limit: bigint, headroom: bigint): [bigint, bigint] {
+  if (newLoss >= oldLoss || limit === 0n || profit === 0n) return [0n, 0n];
+  let nominal = ((oldLoss - newLoss) * REBATE_SLOPE_BPS) / limit;
+  if (nominal > MAX_REBATE_BPS) nominal = MAX_REBATE_BPS;
+  let extra = (profit * nominal) / 10_000n;
+  if (extra > headroom) extra = headroom;
+  return [(extra * 10_000n) / profit, extra];
+}
+
+function bookLeg(leg: LegInput, stakeIn: bigint, liability: bigint, tvl: bigint, locked: bigint, withRebate = false): LegRisk {
   const mask = winMask(leg.marketType, leg.selection, leg.line);
   const oldLoss = leg.oldLoss ?? maxLoss(leg.matrix);
-  const matrixAfter = applyToMatrix(leg.matrix, mask, stakeIn, liability);
-  const newLoss = maxLoss(matrixAfter);
+  let matrixAfter = applyToMatrix(leg.matrix, mask, stakeIn, liability);
+  let newLoss = maxLoss(matrixAfter);
   const limit = redLine(tvl, Math.floor(leg.secsToKickoff));
+  let rebateBps = 0n;
+  let rebate = 0n;
+  if (withRebate) {
+    [rebateBps, rebate] = nettingRebate(liability, oldLoss, newLoss, limit, rebateHeadroom(matrixAfter, mask, oldLoss));
+    if (rebate > 0n) {
+      liability += rebate;
+      matrixAfter = applyToMatrix(leg.matrix, mask, stakeIn, liability);
+      newLoss = maxLoss(matrixAfter);
+    }
+  }
   const error = checkRisk(oldLoss, newLoss, limit, locked, tvl);
   const usedPct = limit === 0n ? (newLoss === 0n ? 0 : 999) : Math.min(999, Number((newLoss * 10_000n) / limit) / 100);
-  return { matrixBefore: leg.matrix, matrixAfter, mask, stakeIn, liability, oldLoss, newLoss, limit, usedPct, accepted: error === null, error };
+  return { matrixBefore: leg.matrix, matrixAfter, mask, stakeIn, liability, oldLoss, newLoss, limit, usedPct, accepted: error === null, error, rebateBps, rebate };
 }
 
 function kindOf(accepted: boolean, legs: LegRisk[]): RiskVerdictKind {
@@ -340,11 +386,19 @@ function kindOf(accepted: boolean, legs: LegRisk[]): RiskVerdictKind {
  */
 export function wouldAccept(p: { leg: LegInput; stake: bigint; tvl: bigint; locked: bigint }): RiskDecision {
   const { leg, stake } = p;
-  const payout = payoutFor(stake, leg.odds);
+  const basePayout = payoutFor(stake, leg.odds);
   const guard = stake < MIN_STAKE ? ERR.AmountTooSmall : leg.odds <= 1000n ? ERR.InvalidOdds : null;
-  const risk = bookLeg(leg, stake, payout > stake ? payout - stake : 0n, p.tvl, p.locked);
+  const risk = bookLeg(leg, stake, basePayout > stake ? basePayout - stake : 0n, p.tvl, p.locked, true);
   const error = guard ?? risk.error;
-  return { accepted: error === null, kind: kindOf(error === null, [risk]), error, payout, legs: [risk] };
+  return {
+    accepted: error === null,
+    kind: kindOf(error === null, [risk]),
+    error,
+    payout: basePayout + risk.rebate,
+    basePayout,
+    rebateBps: risk.rebateBps,
+    legs: [risk],
+  };
 }
 
 /**
@@ -374,7 +428,7 @@ export function wouldAcceptParlay(p: { legs: LegInput[]; stake: bigint; tvl: big
     out.push(r);
   });
   const error = guard ?? riskError;
-  return { accepted: error === null, kind: kindOf(error === null, out), error, payout, legs: out };
+  return { accepted: error === null, kind: kindOf(error === null, out), error, payout, basePayout: payout, rebateBps: 0n, legs: out };
 }
 
 /** `combined_odds` over bigint odds. */
