@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useAppStore } from "@/store/useAppStore";
 import { CreditCard, AlertCircle } from "lucide-react";
 import { PlusCircleIcon } from "@phosphor-icons/react";
@@ -25,6 +25,10 @@ import {
   payoutBaseUnits,
   usdcFromNumber,
 } from "@/lib/odds";
+import { useRiskPreview, type PreviewLeg } from "@/hooks/useRiskPreview";
+import { StakeRiskLine } from "@/components/solana/StakeRiskLine";
+import { encodeBetMarket } from "@/lib/betMarketEncoding";
+import { resolveBetMarketContext } from "@/lib/betMarketContext";
 import { useParlayConfig } from "@/hooks/useParlayConfig";
 import { useVaultPaused } from "@/hooks/useVaultPaused";
 
@@ -98,6 +102,19 @@ const DigitalKeyboardDrawer = () => {
   const matchEnded = drawerMatchObj ? isMatchEnded(drawerMatchObj) : false;
   const matchLive = drawerMatchObj ? isActuallyLive(drawerMatchObj) : false;
   const matchStateLabel = matchEnded ? "Match Ended" : matchLive ? "Match in Progress" : null;
+
+  // Live house check on the stake: the same on-chain acceptance maths the confirm screen runs.
+  const previewLegs = useMemo<PreviewLeg[]>(() => {
+    if (!drawerOpen || !drawerMatchId || !/^\d+$/.test(drawerMatchId.trim())) return [];
+    try {
+      const enc = encodeBetMarket(drawerMarket, resolveBetMarketContext(drawerMatchId, drawerMatch, matches));
+      if (enc.ambiguous) return [];
+      return [{ matchId: drawerMatchId.trim(), label: drawerMatch, marketType: enc.marketType, selectionIndex: enc.selectionIndex, homeLine: Number(enc.lineValue) }];
+    } catch {
+      return [];
+    }
+  }, [drawerOpen, drawerMatchId, drawerMarket, drawerMatch, matches]);
+  const riskPreview = useRiskPreview({ legs: previewLegs, stake: stakeBaseUnits, enabled: drawerOpen && previewLegs.length > 0 });
 
   const setQuick = (val: number | "max") => {
     setAmount(val === "max" ? maxStakeInput : String(val));
@@ -208,6 +225,8 @@ const DigitalKeyboardDrawer = () => {
             </p>
           </div>
         )}
+
+        <StakeRiskLine state={riskPreview} />
 
         <PayoutProfitCard payout={hasStake ? payout : null} profit={hasStake ? profit : null} />
       </div>

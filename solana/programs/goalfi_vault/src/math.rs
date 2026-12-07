@@ -238,6 +238,31 @@ pub fn loss_waterfall(loss: u64, lp_equity: u64, reserve: u64, tvl: u64) -> Wate
     Waterfall { lp_first, reserve_cover, shortfall: rest - reserve_cover }
 }
 
+/// Floor `a * b / c` in u128 (rounds towards the vault wherever it is used for payouts to users).
+pub fn mul_div(a: u64, b: u64, c: u64) -> u64 {
+    (a as u128 * b as u128 / c as u128) as u64
+}
+
+/// gUSDC shares minted for a deposit (NAV priced, rounded down = in the vault's favour).
+/// The first deposit mints 1:1.
+pub fn shares_for_deposit(amount: u64, supply: u64, equity: u64) -> u64 {
+    if supply == 0 {
+        amount
+    } else {
+        mul_div(amount, supply, equity)
+    }
+}
+
+/// Smallest non-zero share supply that may remain after a withdrawal (1 share = 1 USDC).
+/// Without it, the first LP could burn down to 1 base unit of supply, donate USDC to the vault
+/// and make the next depositor's shares round to almost nothing (classic ERC-4626 inflation attack).
+pub const MIN_SHARE_SUPPLY: u64 = USDC_UNIT;
+
+pub fn withdraw_leaves_valid_supply(supply: u64, burn: u64) -> bool {
+    let left = supply.saturating_sub(burn);
+    left == 0 || left >= MIN_SHARE_SUPPLY
+}
+
 /// Parlay combined odds: floor(prod(odds_i) / 1000^(n-1)), all x1000.
 pub fn combined_odds(odds: &[u64]) -> u64 {
     let mut acc: u128 = ODDS_SCALE as u128;
@@ -272,6 +297,62 @@ pub fn parlay_slices(stake: u64, payout: u64, odds: &[u64], out: &mut [(u64, u64
         let p = if v_sum == 0 { 0 } else { stake as u128 * v[i] / v_sum };
         out[i] = (p as u64, w as u64);
     }
+}
+
+// ───────────── netting rebate: risk-aware pricing ─────────────
+
+/// Largest rebate on the profit part of a payout: +1.50%.
+pub const MAX_REBATE_BPS: u64 = 150;
+/// Rebate slope: bps of rebate per 1.0x of the red line freed. 300 means a bet that frees half of
+/// the red line already earns the full MAX_REBATE_BPS; freeing 10% of it earns 30 bps (+0.30%).
+pub const REBATE_SLOPE_BPS: u64 = 300;
+
+/// Extra liability a winning-state cell can absorb before the match's worst case would rise above
+/// `old_loss`. `matrix` must already contain the bet at its base (quoted) payout. The rebate is
+/// capped by this headroom, which is what makes it provably non-increasing for max_loss: losing
+/// cells never change, and every winning cell stays >= -old_loss.
+pub fn rebate_headroom(matrix: &[i64; STATES], mask: u64, old_loss: u64) -> u64 {
+    let mut room = i64::MAX;
+    for (s, cell) in matrix.iter().enumerate() {
+        if mask & (1 << s) != 0 {
+            room = room.min(cell.saturating_add(old_loss.min(i64::MAX as u64) as i64));
+        }
+    }
+    room.max(0) as u64
+}
+
+/// The rebate (effective bps, extra payout in base units) for a bet whose base-payout booking moved
+/// the match's worst case from `old_loss` to `new_loss`. Zero unless the bet strictly reduces it.
+/// bps = min(MAX_REBATE_BPS, reduction x SLOPE / red_line); extra = floor(profit x bps / 10000)
+/// (rounds towards the vault), then clamped to `headroom`; the returned bps is the effective rate.
+pub fn netting_rebate(profit: u64, old_loss: u64, new_loss: u64, limit: u64, headroom: u64) -> (u64, u64) {
+    if new_loss >= old_loss || limit == 0 || profit == 0 {
+        return (0, 0);
+    }
+    let reduction = (old_loss - new_loss) as u128;
+    let nominal = (reduction * REBATE_SLOPE_BPS as u128 / limit as u128).min(MAX_REBATE_BPS as u128) as u64;
+    let extra = mul_div(profit, nominal, BPS).min(headroom);
+    let effective = mul_div(extra, BPS, profit);
+    (effective, extra)
+}
+
+/// Book a single bet with the netting rebate. Mutates `matrix`; returns
+/// (old_loss, new_loss, rebate_bps, extra). The final matrix carries payout + extra.
+pub fn book_single(matrix: &mut [i64; STATES], mask: u64, stake: u64, base_payout: u64, limit: u64) -> (u64, u64, u64, u64) {
+    let old_loss = max_loss(matrix);
+    let profit = base_payout - stake;
+    apply_to_matrix(matrix, mask, stake, profit);
+    let base_loss = max_loss(matrix);
+    let headroom = rebate_headroom(matrix, mask, old_loss);
+    let (bps, extra) = netting_rebate(profit, old_loss, base_loss, limit, headroom);
+    if extra > 0 {
+        for (s, cell) in matrix.iter_mut().enumerate() {
+            if mask & (1 << s) != 0 {
+                *cell -= extra as i64;
+            }
+        }
+    }
+    (old_loss, max_loss(matrix), bps, extra)
 }
 
 #[cfg(test)]
@@ -372,5 +453,296 @@ mod tests {
         let ps: u64 = out.iter().map(|x| x.0).sum();
         assert!(80 * USDC_UNIT - ls < 10);
         assert!(10 * USDC_UNIT - ps < 10);
+    }
+
+    // ───────────── property-style tests (deterministic xorshift PRNG, no deps) ─────────────
+
+    struct Rng(u64);
+    impl Rng {
+        fn next(&mut self) -> u64 {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            self.0
+        }
+        fn range(&mut self, lo: u64, hi: u64) -> u64 {
+            lo + self.next() % (hi - lo + 1)
+        }
+    }
+
+    /// A random offered selection: (market_type, selection, line).
+    fn rand_sel(r: &mut Rng) -> (u8, u8, i32) {
+        match r.range(0, 2) {
+            0 => (MARKET_1X2, r.range(0, 2) as u8, 0),
+            1 => (MARKET_OVER_UNDER, r.range(0, 1) as u8, (r.range(0, 7) * 1_000 + 500) as i32),
+            _ => (MARKET_HANDICAP, r.range(0, 1) as u8, (r.range(0, 6) as i32 - 3) * 1_000 + 500),
+        }
+    }
+
+    #[test]
+    fn prop_netting_never_exceeds_sum_of_liabilities() {
+        let mut r = Rng(0x9E3779B97F4A7C15);
+        for _ in 0..300 {
+            let mut m = [0i64; STATES];
+            let mut sum_liab = 0u64;
+            for _ in 0..r.range(1, 25) {
+                let (t, s, l) = rand_sel(&mut r);
+                let stake = r.range(10_000, 5_000 * USDC_UNIT);
+                let odds = r.range(1_010, 100_000);
+                let liab = payout_for(stake, odds) - stake;
+                apply_to_matrix(&mut m, win_mask(t, s, l), stake, liab);
+                sum_liab += liab;
+                assert!(max_loss(&m) <= sum_liab);
+            }
+        }
+    }
+
+    #[test]
+    fn prop_opposite_bets_net() {
+        let mut r = Rng(42);
+        for _ in 0..200 {
+            let stake = r.range(10_000, 1_000 * USDC_UNIT);
+            let mut m = [0i64; STATES];
+            // same stake & liability on a selection and on its complement (over/under, same line).
+            // Lines <= 5.5 only: for higher lines the house-worst tail rounding marks BOTH sides as
+            // winning in a tail bucket (conservative over-statement, never under-statement).
+            let line = (r.range(0, 5) * 1_000 + 500) as i32;
+            let liab = payout_for(stake, 2_000) - stake;
+            apply_to_matrix(&mut m, win_mask(MARKET_OVER_UNDER, 0, line), stake, liab);
+            let single = max_loss(&m);
+            apply_to_matrix(&mut m, win_mask(MARKET_OVER_UNDER, 1, line), stake, liab);
+            assert_eq!(single, liab);
+            assert_eq!(max_loss(&m), 0, "over+under at 2.0 with equal stakes must fully hedge");
+            // every cell is a pure house gain = stake - liab + ... (>= 0)
+            assert!(m.iter().all(|&c| c >= 0));
+        }
+    }
+
+    #[test]
+    fn prop_red_line_monotone() {
+        let mut r = Rng(7);
+        // monotone in time to kickoff: more time -> never a smaller limit
+        for _ in 0..300 {
+            let tvl = r.range(1, 1_900_000) * USDC_UNIT;
+            let (a, b) = (r.range(0, 200_000) as i64, r.range(0, 200_000) as i64);
+            let (lo, hi) = (a.min(b), a.max(b));
+            assert!(red_line(tvl, lo) <= red_line(tvl, hi));
+        }
+        // monotone in TVL on the 20% flat band and up to the alpha curve's peak (~9M USDC)
+        for _ in 0..300 {
+            let (a, b) = (r.range(0, 9_000_000), r.range(0, 9_000_000));
+            let (lo, hi) = (a.min(b) * USDC_UNIT, a.max(b) * USDC_UNIT);
+            let t = r.range(0, 200_000) as i64;
+            assert!(red_line(lo, t) <= red_line(hi, t));
+        }
+        // lambda itself is monotone over the whole range
+        let mut prev = 0;
+        for t in 0..90_000i64 {
+            let l = lambda_bps(t);
+            assert!(l >= prev);
+            prev = l;
+        }
+        // alpha never increases
+        let mut p = u64::MAX;
+        for k in 0..=120u64 {
+            let a = alpha_bps(k * 100_000 * USDC_UNIT);
+            assert!(a <= p);
+            p = a;
+        }
+    }
+
+    /// Documents a known property: above ~9M TVL the red line is NOT monotone in TVL
+    /// (alpha steps 10% -> 5% right after 10M). Irrelevant at hackathon scale; see TEST_REPORT.
+    #[test]
+    fn red_line_cliff_above_10m_is_documented() {
+        let at = red_line(10_000_000 * USDC_UNIT, 200_000);
+        let above = red_line(10_000_001 * USDC_UNIT, 200_000);
+        assert!(above < at);
+    }
+
+    #[test]
+    fn prop_waterfall_conserves_loss() {
+        let mut r = Rng(1234);
+        for _ in 0..2_000 {
+            let equity = r.range(0, 5_000_000) * USDC_UNIT / 7;
+            let reserve = r.range(0, 1_000_000) * USDC_UNIT / 3;
+            let tvl = equity + reserve;
+            let loss = r.range(0, 2_000_000) * USDC_UNIT / 11;
+            let w = loss_waterfall(loss, equity, reserve, tvl);
+            assert_eq!(w.lp_first + w.reserve_cover + w.shortfall, loss);
+            assert!(w.reserve_cover <= reserve);
+            assert!(w.lp_first <= equity * LP_FIRST_LOSS_BPS / BPS);
+            assert!(w.reserve_cover as u128 <= tvl as u128 * 300 / BPS as u128);
+        }
+    }
+
+    #[test]
+    fn prop_exit_fee_bounds_and_monotone() {
+        let mut r = Rng(99);
+        for _ in 0..2_000 {
+            let eq = r.range(0, 1_000_000_000_000);
+            let locked = r.range(0, 2_000_000_000_000);
+            let f = exit_fee_bps(locked, eq);
+            assert!((100..=1_500).contains(&f));
+        }
+        let mut prev = 0;
+        for u in 0..=120u64 {
+            let f = exit_fee_bps(u, 100);
+            assert!(f >= prev);
+            prev = f;
+        }
+        assert_eq!(exit_fee_bps(0, 100), 100);
+        assert_eq!(exit_fee_bps(1_000, 100), 1_500);
+    }
+
+    #[test]
+    fn prop_parlay_slices_do_not_leak() {
+        let mut r = Rng(2025);
+        for _ in 0..1_000 {
+            let n = r.range(2, 5) as usize;
+            let odds: Vec<u64> = (0..n).map(|_| r.range(1_010, 20_000)).collect();
+            let stake = r.range(10_000, 500 * USDC_UNIT);
+            let comb = combined_odds(&odds);
+            if comb > 1_000_000 {
+                continue;
+            }
+            let payout = payout_for(stake, comb);
+            let mut out = vec![(0u64, 0u64); n];
+            parlay_slices(stake, payout, &odds, &mut out);
+            let ps: u64 = out.iter().map(|x| x.0).sum();
+            let ls: u64 = out.iter().map(|x| x.1).sum();
+            let liab = payout - stake;
+            // floors only ever lose value, and by fewer than n base units per sum
+            assert!(ps <= stake && stake - ps <= n as u64);
+            assert!(ls <= liab && liab - ls <= n as u64);
+        }
+    }
+
+    // ───────────── LP share accounting ─────────────
+
+    #[test]
+    fn deposit_rounds_in_favour_of_vault() {
+        let mut r = Rng(5);
+        for _ in 0..1_000 {
+            let supply = r.range(1, 1_000_000 * USDC_UNIT);
+            let equity = r.range(1, 2_000_000 * USDC_UNIT);
+            let amount = r.range(USDC_UNIT, 100_000 * USDC_UNIT);
+            let shares = shares_for_deposit(amount, supply, equity);
+            // redeemable value of the minted shares never exceeds what was paid in
+            assert!(mul_div(shares, equity + amount, supply + shares) <= amount);
+        }
+    }
+
+    #[test]
+    fn inflation_attack_is_blocked_by_dust_guard() {
+        // attacker is the only LP with 1 USDC of shares and tries to burn all but 1 base unit
+        let supply = USDC_UNIT;
+        assert!(!withdraw_leaves_valid_supply(supply, supply - 1));
+        assert!(!withdraw_leaves_valid_supply(supply + 500_000, supply));
+        // full exit and normal partial exits stay allowed
+        assert!(withdraw_leaves_valid_supply(supply, supply));
+        assert!(withdraw_leaves_valid_supply(10 * supply, 4 * supply));
+        // without the guard the attack would have worked (documented proof):
+        let (mut sup, mut eq) = (1u64, 1u64); // attacker left 1 unit
+        eq += 1_000 * USDC_UNIT; // donation
+        let victim = 1_999 * USDC_UNIT;
+        let s = shares_for_deposit(victim, sup, eq);
+        sup += s;
+        eq += victim;
+        let victim_value = mul_div(s, eq, sup);
+        assert!(victim_value < victim * 80 / 100, "victim lost over 20%: {victim_value}");
+        // with the guard the attacker must keep >= 1 share (1e6 units), so rounding loss <= price/unit
+        let (sup2, eq2) = (MIN_SHARE_SUPPLY, MIN_SHARE_SUPPLY + 1_000 * USDC_UNIT);
+        let s2 = shares_for_deposit(victim, sup2, eq2);
+        let value2 = mul_div(s2, eq2 + victim, sup2 + s2);
+        assert!(victim - value2 <= eq2 / sup2 + 1);
+    }
+
+    // ───────────── netting rebate tests (vectors mirrored in risk.test.ts) ─────────────
+
+    #[test]
+    fn rebate_vectors() {
+        let u = USDC_UNIT;
+        // no reduction -> 0
+        assert_eq!(netting_rebate(100 * u, 50 * u, 50 * u, 1_000 * u, u64::MAX), (0, 0));
+        assert_eq!(netting_rebate(100 * u, 50 * u, 60 * u, 1_000 * u, u64::MAX), (0, 0));
+        // zero red line / zero profit -> 0
+        assert_eq!(netting_rebate(100 * u, 50 * u, 10 * u, 0, u64::MAX), (0, 0));
+        assert_eq!(netting_rebate(0, 50 * u, 10 * u, 1_000 * u, u64::MAX), (0, 0));
+        // frees 10% of the red line -> 30 bps of 100 USDC profit = 0.30
+        assert_eq!(netting_rebate(100 * u, 100 * u, 0, 1_000 * u, u64::MAX), (30, 300_000));
+        // frees 50%+ -> capped at 150 bps
+        assert_eq!(netting_rebate(100 * u, 600 * u, 0, 1_000 * u, u64::MAX), (150, 1_500_000));
+        assert_eq!(netting_rebate(100 * u, 5_000 * u, 0, 1_000 * u, u64::MAX), (150, 1_500_000));
+        // rounding floors towards the vault: profit 33 units x 150 bps = 0.495 -> 0
+        assert_eq!(netting_rebate(33, 600 * u, 0, 1_000 * u, u64::MAX), (0, 0));
+        // profit 1_000_001 x 150 / 10000 = 15000.015 -> 15000
+        assert_eq!(netting_rebate(1_000_001, 600 * u, 0, 1_000 * u, u64::MAX), (149, 15_000));
+        // headroom clamps
+        assert_eq!(netting_rebate(100 * u, 600 * u, 0, 1_000 * u, 1_000_000), (100, 1_000_000));
+    }
+
+    #[test]
+    fn rebate_zero_when_risk_added() {
+        let mut m = [0i64; STATES];
+        let u = USDC_UNIT;
+        let mask = win_mask(MARKET_1X2, 0, 0);
+        let (old, new, bps, extra) = book_single(&mut m, mask, 100 * u, 200 * u, 1_000 * u);
+        assert_eq!((old, new, bps, extra), (0, 100 * u, 0, 0));
+        // same side again adds risk -> still no rebate
+        let (_, _, bps, extra) = book_single(&mut m, mask, 100 * u, 200 * u, 1_000 * u);
+        assert_eq!((bps, extra), (0, 0));
+    }
+
+    #[test]
+    fn rebate_hedge_gets_improved_payout() {
+        let u = USDC_UNIT;
+        let mut m = [0i64; STATES];
+        let limit = 1_000 * u;
+        book_single(&mut m, win_mask(MARKET_1X2, 0, 0), 100 * u, 200 * u, limit); // loss 100
+        let before = max_loss(&m);
+        let (old, new, bps, extra) = book_single(&mut m, win_mask(MARKET_1X2, 2, 0), 100 * u, 200 * u, limit);
+        assert_eq!(old, before);
+        assert!(bps > 0 && extra > 0, "hedge earns a rebate");
+        assert!(bps <= MAX_REBATE_BPS);
+        assert!(new <= old);
+        assert_eq!(max_loss(&m), new);
+    }
+
+    #[test]
+    fn prop_rebate_never_increases_max_loss() {
+        let mut r = Rng(0xC0FFEE);
+        let mut rebated = 0;
+        for _ in 0..1_500 {
+            let mut m = [0i64; STATES];
+            let limit = r.range(10, 5_000) * USDC_UNIT;
+            for _ in 0..r.range(1, 20) {
+                let (t, s, l) = rand_sel(&mut r);
+                let stake = r.range(10_000, 500 * USDC_UNIT);
+                let odds = r.range(1_010, 30_000);
+                let base = payout_for(stake, odds);
+                let mask = win_mask(t, s, l);
+                let mut base_m = m;
+                apply_to_matrix(&mut base_m, mask, stake, base - stake);
+                let base_loss = max_loss(&base_m);
+                let (old, new, bps, extra) = book_single(&mut m, mask, stake, base, limit);
+                assert!(bps <= MAX_REBATE_BPS);
+                if base_loss >= old {
+                    // risk added or neutral: priced as before
+                    assert_eq!((bps, extra), (0, 0));
+                    assert_eq!(new, base_loss);
+                } else {
+                    // reducing: rebate never lifts the worst case above its old level
+                    assert!(new <= old, "rebate raised max_loss {old} -> {new}");
+                    assert!(new >= base_loss);
+                    if extra > 0 {
+                        rebated += 1;
+                    }
+                }
+                // rounding: extra never exceeds the nominal cap of the profit
+                assert!(extra as u128 * BPS as u128 <= (base - stake) as u128 * MAX_REBATE_BPS as u128);
+            }
+        }
+        assert!(rebated > 50, "test exercised the rebate path ({rebated})");
     }
 }

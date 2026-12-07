@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import { useAppStore } from "@/store/useAppStore";
 import { formatBaseUnitsTruncated, formatScaledOdds, type ScaledOdds } from "@/lib/odds";
 import {
@@ -234,16 +234,20 @@ const Shell = ({
   topPadding?: number;
   showBack?: boolean;
 }) => (
-  <div
-    className="fixed left-0 right-0 top-0 bottom-[calc(70px+env(safe-area-inset-bottom,0px))] z-[55] flex flex-col items-center overflow-y-auto"
-    style={style}
-  >
-    <div className="relative flex w-full max-w-[430px] flex-col items-center px-4 pb-8" style={{ paddingTop: topPadding }}>
-      {showBack && <BackButton onClick={onBack} />}
-      <RulesButton />
-      {children}
+  <>
+    {/* Opaque floor: the bottom nav is hidden while this screen is open. */}
+    <div className="fixed inset-0 z-[54] bg-[#071019]" aria-hidden />
+    <div
+      className="fixed left-0 right-0 top-0 bottom-0 z-[55] flex flex-col items-center overflow-y-auto"
+      style={style}
+    >
+      <div className="relative flex w-full max-w-[430px] flex-col items-center px-4 pb-8" style={{ paddingTop: topPadding }}>
+        {showBack && <BackButton onClick={onBack} />}
+        <RulesButton />
+        {children}
+      </div>
     </div>
-  </div>
+  </>
 );
 
 // ── Single ───────────────────────────────────────────────────
@@ -259,7 +263,10 @@ export const BetSubmitted = ({
   onViewMatch,
   matchStatus,
   status,
+  confirmation,
 }: {
+  /** On-chain confirmation (tx link, Risk Room link), shown under the summary of a fresh ticket. */
+  confirmation?: ReactNode;
   ticketId?: string | null;
   /** The ticket's own status off `/profile/bets`; settled tickets stop reading "Bet Placed". */
   status?: string | null;
@@ -299,10 +306,12 @@ export const BetSubmitted = ({
       </div>
 
       <div className="flex w-full flex-col items-center gap-2">
-        <StatusPill label="Match Status" value={matchStatus?.label} tone={matchStatus?.tone} />
+        {matchStatus?.label && matchStatus.label !== "—" && (
+          <StatusPill label="Match Status" value={matchStatus.label} tone={matchStatus.tone} />
+        )}
         <div className="flex w-full flex-col items-center gap-5 rounded-[10px] border-[0.5px] border-[rgba(241,249,255,0.07)] bg-[rgba(0,207,255,0.1)] pb-0 pt-4">
           <SummaryHeader title="Bet Summary" status={summaryPill.label} statusTone={summaryPill.tone} />
-          <div className="flex w-full flex-col gap-8">
+          <div className="flex w-full flex-col">
             <div className="flex w-full flex-col px-4">
               <Row label="Selection" value={selection} tone="green" />
               <div className={`flex h-9 w-full items-center justify-between py-[6px] ${hairline}`}>
@@ -335,6 +344,7 @@ export const BetSubmitted = ({
         </div>
       </div>
 
+      {confirmation}
       <ShareButton onShare={onShare} />
     </div>
   </Shell>
@@ -448,7 +458,10 @@ export const ParlaySubmitted = ({
   onShare,
   onNextBet,
   onViewMatch,
+  confirmation,
 }: {
+  /** On-chain confirmation (tx link, Risk Room link), shown under the summary of a fresh ticket. */
+  confirmation?: ReactNode;
   ticketId?: string | null;
   legs: ParlayLegView[];
   combinedOdds: ScaledOdds;
@@ -589,6 +602,7 @@ export const ParlaySubmitted = ({
             <div className="flex w-full flex-col items-center gap-2">
               <StatusPill label="Bet Status" value={betStatus.label} tone={betStatus.tone} />
               {summaryCard}
+              {confirmation}
             </div>
             <div className="flex w-full max-w-[330px] flex-col gap-3">
               <button

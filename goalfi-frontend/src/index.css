@@ -56,6 +56,14 @@
     --goalfi-card-dark: 210 39% 17%; /* #1A2B3C */
     --goalfi-orange: 35 100% 50%;
 
+    /* Risk Room: diverging house P&L scale (space-separated RGB so alpha can be applied) */
+    --risk-profit: 0 230 118; /* #00E676 */
+    --risk-loss: 255 68 68; /* #FF4444 */
+    --risk-line: 255 176 32; /* red-line threshold marker */
+    --risk-live: 0 207 255; /* change pulse / live slot */
+    --risk-surface: 10 18 29; /* #0A121D panels */
+    --risk-raised: 16 27 42; /* #101B2A inset wells */
+
     --sidebar-background: 223 54% 5%;
     --sidebar-foreground: 210 100% 97%;
     --sidebar-primary: 151 100% 45%;

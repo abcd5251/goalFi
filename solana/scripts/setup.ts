@@ -36,7 +36,8 @@ writeFileSync(
   JSON.stringify(
     {
       cluster: CLUSTER,
-      rpcUrl: CLUSTER === "devnet" ? "https://api.devnet.solana.com" : RPC_URL,
+      // deployment.json ships in the public web bundle: set PUBLIC_RPC_URL if RPC_URL carries an API key
+      rpcUrl: process.env.PUBLIC_RPC_URL ?? RPC_URL,
       programId: "3YGNQXegT7ALx2tnxqsPbeXmW1DfMcNvczhmPbQv7Fae",
       usdcMint,
       oracle: oracle.address,

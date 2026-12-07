@@ -156,7 +156,7 @@ export function getMatchStatusInfo(
     case "scheduled":
     default:
       badge = match.status?.short === "TBD" ? "TBD" : "";
-      footer = match.status?.short === "TBD" ? "Time to be confirmed" : "Bets Closed";
+      footer = match.status?.short === "TBD" ? "Time to be confirmed" : isClosed ? "Bets Closed" : "Betting Open";
       break;
   }
 

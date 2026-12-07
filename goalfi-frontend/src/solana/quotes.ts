@@ -5,7 +5,7 @@
  */
 import type { ParlayConfig, ParlayQuote, ParlayQuoteRequest } from "@/services/riskEngine";
 import { fetchMarket, fetchVaultState } from "./sdk";
-import { combinedOdds } from "./risk";
+import { combinedOdds, programLine } from "./risk";
 import { rpc } from "./wallet";
 
 const MARKET_INDEX: Record<string, number> = { MATCH_ODDS_1X2: 0, OVER_UNDER: 1, HANDICAP: 2 };
@@ -26,7 +26,7 @@ export async function solanaParlayQuote(body: ParlayQuoteRequest): Promise<Parla
       if (!market) throw Object.assign(new Error("This match is not on-chain yet"), { code: "MARKET_CLOSED" });
       if (market.status !== 0) throw Object.assign(new Error("Market closed"), { code: "MARKET_CLOSED" });
       const mt = MARKET_INDEX[s.marketType] ?? Number(s.marketType);
-      const line = Math.round(Number(s.lineValue) * 1000);
+      const line = programLine(mt, s.selectionIndex, Math.round(Number(s.lineValue) * 1000));
       const slot = market.slots.find((x) => x.active && x.marketType === mt && x.selection === s.selectionIndex && x.line === line);
       if (!slot || slot.odds === 0) throw Object.assign(new Error("Selection not offered"), { code: "MARKET_CLOSED" });
       return { ...s, odds: slot.odds / 1000 };

@@ -1,0 +1,29 @@
+{
+  "label": "Simulated flow",
+  "note": "Market flow simulator: these wallets place small automated bets with test USDC so the Risk Room has live flow.",
+  "cluster": "localnet",
+  "wallets": [
+    "3a7RRVYF54dyUoHhLG8gdTEdyutt97Pb7mV2uXGmFrtn",
+    "Dn5Wzz39e1VPsSHYmU4wKzZctdjaq8TZLyjnvEbnyXEa",
+    "55cx5EDjEUmHvHod8ZBZ3uwrCTKGj2e7iRMLKSP5xwJk",
+    "TYQuyagWUa1S5RqAtZixeipZpjBvDM71ExmQsGhwmqq"
+  ],
+  "bots": [
+    {
+      "name": "flowbot-1",
+      "address": "3a7RRVYF54dyUoHhLG8gdTEdyutt97Pb7mV2uXGmFrtn"
+    },
+    {
+      "name": "flowbot-2",
+      "address": "Dn5Wzz39e1VPsSHYmU4wKzZctdjaq8TZLyjnvEbnyXEa"
+    },
+    {
+      "name": "flowbot-3",
+      "address": "55cx5EDjEUmHvHod8ZBZ3uwrCTKGj2e7iRMLKSP5xwJk"
+    },
+    {
+      "name": "flowbot-4",
+      "address": "TYQuyagWUa1S5RqAtZixeipZpjBvDM71ExmQsGhwmqq"
+    }
+  ]
+}

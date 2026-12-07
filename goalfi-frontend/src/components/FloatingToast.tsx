@@ -62,7 +62,7 @@ const ToastShell = ({
   fill: string;
   children: React.ReactNode;
 }) => (
-  <div data-floating-toast className="fixed bottom-28 left-1/2 z-[100] w-[calc(100%-30px)] max-w-[360px] -translate-x-1/2">
+  <div data-floating-toast className="fixed bottom-28 left-1/2 z-[100] lg:bottom-auto lg:top-[76px] w-[calc(100%-30px)] max-w-[360px] -translate-x-1/2">
     <div
       className="animate-fade-scale-in flex items-center gap-2 rounded-[10px] border-2 px-[10px] py-[14px] backdrop-blur-[10px]"
       style={{ background: fill, borderColor: accent }}
@@ -97,7 +97,7 @@ const FloatingToast = () => {
   // ── Figma-designed "auth" toast (node 1437:2885) — sign in without leaving the screen ──
   if (variant === "auth") {
     return (
-      <div className="fixed bottom-28 left-1/2 z-[100] w-[92%] max-w-[420px] -translate-x-1/2">
+      <div className="fixed bottom-28 left-1/2 z-[100] lg:bottom-auto lg:top-[76px] w-[92%] max-w-[420px] -translate-x-1/2">
         <div
           className="animate-fade-scale-in flex items-center justify-between gap-3 rounded-[10px] border-[0.5px] p-4"
           style={{

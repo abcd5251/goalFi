@@ -27,6 +27,9 @@ pub const BET_SEED: &[u8] = b"bet";
 pub const SLOTS: usize = 18;
 pub const MAX_LEGS: usize = 5;
 pub const CLOSE_BEFORE_KICKOFF: i64 = 60;
+/// Bounds for the admin-set price staleness window (seconds).
+pub const MIN_ODDS_AGE: i64 = 60;
+pub const MAX_ODDS_AGE: i64 = 3_600;
 pub const MIN_STAKE: u64 = 10_000; // 0.01 USDC
 pub const MAX_SINGLE_ODDS: u32 = 100_000; // 100x
 pub const MAX_PARLAY_ODDS: u64 = 1_000_000; // 1000x
@@ -59,6 +62,8 @@ pub mod goalfi_vault {
         v.vault_token = ctx.accounts.vault_token.key();
         v.bump = ctx.bumps.vault;
         v.reserve_share_bps = params.reserve_share_bps;
+        require!(params.reserve_share_bps <= 10_000, GoalFiError::InvalidParam);
+        require!((MIN_ODDS_AGE..=MAX_ODDS_AGE).contains(&params.max_odds_age), GoalFiError::InvalidParam);
         v.max_odds_age = params.max_odds_age;
         v.faucet_enabled = params.faucet_enabled;
         v.paused = false;
@@ -74,6 +79,7 @@ pub mod goalfi_vault {
             v.paused = p;
         }
         if let Some(a) = params.max_odds_age {
+            require!((MIN_ODDS_AGE..=MAX_ODDS_AGE).contains(&a), GoalFiError::InvalidParam);
             v.max_odds_age = a;
         }
         if let Some(b) = params.reserve_share_bps {
@@ -109,12 +115,8 @@ pub mod goalfi_vault {
         require!(amount >= USDC_UNIT, GoalFiError::AmountTooSmall);
         let equity = vault.lp_equity(ctx.accounts.vault_token.amount);
         let supply = ctx.accounts.share_mint.supply;
-        let shares = if supply == 0 {
-            amount
-        } else {
-            require!(equity > 0, GoalFiError::PoolInsolvent);
-            mul_div(amount, supply, equity)
-        };
+        require!(supply == 0 || equity > 0, GoalFiError::PoolInsolvent);
+        let shares = shares_for_deposit(amount, supply, equity);
         require!(shares > 0, GoalFiError::AmountTooSmall);
 
         token::transfer(
@@ -156,6 +158,9 @@ pub mod goalfi_vault {
         let equity = vault.lp_equity(balance);
         let supply = ctx.accounts.share_mint.supply;
         require!(supply > 0, GoalFiError::AmountTooSmall);
+        require!(shares <= supply, GoalFiError::AmountTooSmall);
+        // Anti inflation attack: never leave a dust share supply that a donation could weaponise.
+        require!(withdraw_leaves_valid_supply(supply, shares), GoalFiError::AmountTooSmall);
         let assets = mul_div(shares, equity, supply);
         let tvl = equity + vault.reserve;
         let free = tvl.saturating_sub(vault.locked);
@@ -240,6 +245,8 @@ pub mod goalfi_vault {
     pub fn settle_market(ctx: Context<SettleMarket>, home: u8, away: u8) -> Result<()> {
         let m = &mut ctx.accounts.market;
         require!(m.status == STATUS_OPEN || m.status == STATUS_SUSPENDED, GoalFiError::MarketFinal);
+        // results only exist once the match has started (void stays available at any time)
+        require!(Clock::get()?.unix_timestamp >= m.kickoff, GoalFiError::MarketNotStarted);
         let mut owed: u64 = 0;
         for s in m.slots.iter() {
             if s.active == 1 && s.stake > 0 && bet_wins(s.market_type, s.selection, s.line, home as u32, away as u32) {
@@ -301,14 +308,14 @@ pub mod goalfi_vault {
         let odds = m.slots[slot_idx].odds;
         require!(odds > 0, GoalFiError::SelectionNotOffered);
         require!(odds >= min_odds, GoalFiError::OddsMoved);
-        let payout = payout_for(stake, odds as u64);
+        let base_payout = payout_for(stake, odds as u64);
 
-        // 39-state matrix: book, then check the dynamic red line.
+        // 39-state matrix: book at the quoted payout, then price the netting rebate (risk-reducing
+        // bets only, capped so the worst case never rises), then check the dynamic red line.
         let mask = win_mask(market_type, selection, line);
-        let old_loss = m.max_loss;
-        apply_to_matrix(&mut m.matrix, mask, stake, payout - stake);
-        let new_loss = max_loss(&m.matrix);
         let limit = red_line(tvl, m.kickoff - now);
+        let (old_loss, new_loss, rebate_bps, rebate) = book_single(&mut m.matrix, mask, stake, base_payout, limit);
+        let payout = base_payout + rebate;
         check_risk(old_loss, new_loss, limit, vault.locked, tvl)?;
 
         m.max_loss = new_loss;
@@ -360,8 +367,11 @@ pub mod goalfi_vault {
             line,
             stake,
             odds: odds as u64,
-            match_max_loss: new_loss,
+            max_loss_before: old_loss,
+            max_loss_after: new_loss,
             red_line: limit,
+            rebate_bps: rebate_bps as u16,
+            payout,
         });
         Ok(())
     }
@@ -414,6 +424,7 @@ pub mod goalfi_vault {
         let mut slices = [(0u64, 0u64); MAX_LEGS];
         parlay_slices(stake, payout, &odds_list[..n], &mut slices[..n]);
         let mut locked = vault.locked;
+        let (mut loss_before, mut loss_after, mut min_limit) = (0u64, 0u64, u64::MAX);
         let mut leg_out = [Leg::default(); MAX_LEGS];
         for i in 0..n {
             let m = &mut markets[i];
@@ -424,6 +435,9 @@ pub mod goalfi_vault {
             let new_loss = max_loss(&m.matrix);
             let limit = red_line(tvl, m.kickoff - now);
             check_risk(old_loss, new_loss, limit, locked, tvl)?;
+            loss_before += old_loss;
+            loss_after += new_loss;
+            min_limit = min_limit.min(limit);
             locked = locked.saturating_sub(old_loss) + new_loss;
             m.max_loss = new_loss;
             m.parlay_stake += stake;
@@ -469,7 +483,7 @@ pub mod goalfi_vault {
         b.leg_count = n as u8;
         b.legs = leg_out;
         b.bump = ctx.bumps.bet;
-        emit!(ParlayPlaced { user: b.owner, bet: b.key(), legs: n as u8, stake, combined_odds: combined });
+        emit!(ParlayPlaced { user: b.owner, bet: b.key(), legs: n as u8, stake, combined_odds: combined, payout, max_loss_before: loss_before, max_loss_after: loss_after, red_line: min_limit });
         Ok(())
     }
 
@@ -577,10 +591,6 @@ pub mod goalfi_vault {
         emit!(BetClaimed { bet: b.key(), owner: b.owner, amount, status });
         Ok(())
     }
-}
-
-fn mul_div(a: u64, b: u64, c: u64) -> u64 {
-    (a as u128 * b as u128 / c as u128) as u64
 }
 
 /// Risk-reducing bets are always accepted (they hedge the book); risk-increasing bets must keep the
@@ -957,8 +967,13 @@ pub struct BetPlaced {
     pub line: i32,
     pub stake: u64,
     pub odds: u64,
-    pub match_max_loss: u64,
+    /// Match worst-case loss before / after this bet, and the red line at that moment.
+    pub max_loss_before: u64,
+    pub max_loss_after: u64,
     pub red_line: u64,
+    /// Netting rebate granted on the profit part (bps) and the final booked payout.
+    pub rebate_bps: u16,
+    pub payout: u64,
 }
 
 #[event]
@@ -968,6 +983,11 @@ pub struct ParlayPlaced {
     pub legs: u8,
     pub stake: u64,
     pub combined_odds: u64,
+    pub payout: u64,
+    /// Sum over legs of each match's worst-case loss before / after, and the tightest leg's red line.
+    pub max_loss_before: u64,
+    pub max_loss_after: u64,
+    pub red_line: u64,
 }
 
 #[event]
@@ -1030,4 +1050,6 @@ pub enum GoalFiError {
     PayoutCapped,
     #[msg("Bet already settled")]
     AlreadyClaimed,
+    #[msg("The match has not started yet, so it cannot be settled (void is still allowed)")]
+    MarketNotStarted,
 }

@@ -10,6 +10,7 @@ vi.mock("@/components/SignInToBetButton", () => ({ SignInToBetButton: () => null
 const parlayConfig = vi.hoisted(() => ({ current: { minStake: 1, maxStake: null as number | null, currentMaxPayout: 0 } }));
 vi.mock("@/hooks/useParlayConfig", () => ({ useParlayConfig: () => parlayConfig.current }));
 vi.mock("@/hooks/useVaultPaused", () => ({ useVaultPaused: () => ({ paused: false, refetch: vi.fn() }) }));
+vi.mock("@/hooks/useRiskPreview", () => ({ useRiskPreview: () => ({ status: "idle" }) }));
 
 import DigitalKeyboardDrawer from "@/components/DigitalKeyboardDrawer";
 import { useAppStore } from "@/store/useAppStore";

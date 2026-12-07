@@ -6,9 +6,9 @@ import {
   ChartBarIcon,
   VaultIcon,
   UserIcon,
+  PulseIcon,
   type Icon as PhosphorIcon,
 } from "@phosphor-icons/react";
-import { FireIcon } from "@/components/icons/FireIcon";
 
 /**
  * Feed uses the design system's custom Fire outline (Figma 2200:5087), which is
@@ -21,13 +21,14 @@ const phosphor =
   (Icon: PhosphorIcon): TabIcon =>
   ({ className, size }) => <Icon size={size} weight="bold" className={className} />;
 
-const tabs: { icon: TabIcon; label: string }[] = [
-  // FireIcon is sized by class, not a numeric prop; Feed is never the 24px Trade slot.
-  { icon: ({ className }) => <FireIcon className={`${className} size-5 shrink-0`} />, label: "Feed" },
-  { icon: phosphor(TrophyIcon), label: "Match" },
-  { icon: phosphor(ChartBarIcon), label: "Trade" },
-  { icon: phosphor(VaultIcon), label: "Vault" },
-  { icon: phosphor(UserIcon), label: "Profile" },
+/** Risk Room is store tab 5 (/risk); it takes the first slot, the Feed's old place. */
+const RISK_TAB = 5;
+const tabs: { icon: TabIcon; label: string; tab: number }[] = [
+  { icon: phosphor(PulseIcon), label: "Risk", tab: RISK_TAB },
+  { icon: phosphor(TrophyIcon), label: "Match", tab: 1 },
+  { icon: phosphor(ChartBarIcon), label: "Trade", tab: 2 },
+  { icon: phosphor(VaultIcon), label: "Vault", tab: 3 },
+  { icon: phosphor(UserIcon), label: "Profile", tab: 4 },
 ];
 
 const BottomNav = () => {
@@ -53,13 +54,13 @@ const BottomNav = () => {
     setActiveTab(tab);
   };
 
-  const renderStandardTab = (tab: { icon: TabIcon; label: string }, i: number) => {
-    const isActive = activeTab === i;
+  const renderStandardTab = (tab: { icon: TabIcon; label: string; tab: number }, i: number) => {
+    const isActive = activeTab === tab.tab;
 
     return (
       <button
         key={tab.label}
-        onClick={() => navigateToTab(i)}
+        onClick={() => navigateToTab(tab.tab)}
         aria-label={tab.label}
         aria-current={isActive ? "page" : undefined}
         className="relative flex h-[52px] w-full flex-col items-center justify-center gap-1"
@@ -84,7 +85,7 @@ const BottomNav = () => {
   return (
     <nav
       aria-label="Primary"
-      className="fixed bottom-0 left-1/2 z-[60] w-full max-w-[430px] -translate-x-1/2 border-t bg-[#0b151f]"
+      className={`${betFlowOpen ? "hidden " : ""}fixed bottom-0 left-1/2 z-[60] w-full max-w-[430px] -translate-x-1/2 border-t bg-[#0b151f]`}
       style={{ borderColor: "rgba(241,249,255,0.07)" }}
     >
       {/* No fixed height here: this box carries the safe-area padding, and with

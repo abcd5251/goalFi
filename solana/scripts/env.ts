@@ -1,5 +1,5 @@
 // Shared script environment: cluster selection, keypairs, Kit clients.
-import { createClient, createKeyPairSignerFromBytes, type KeyPairSigner } from "@solana/kit";
+import { createClient, createKeyPairSignerFromBytes, getBase58Encoder, type KeyPairSigner } from "@solana/kit";
 import { solanaRpc } from "@solana/kit-plugin-rpc";
 import { signer } from "@solana/kit-plugin-signer";
 import { readFileSync } from "node:fs";
@@ -14,9 +14,34 @@ export const WS_URL =
   process.env.WS_URL ?? (CLUSTER === "devnet" ? "wss://api.devnet.solana.com" : "ws://127.0.0.1:8900");
 export const GOALFI_API = process.env.GOALFI_API ?? "https://dev.goalfi.io/matches/api/v1";
 
+/** Parse a secret key given as a JSON byte array ("[1,2,...]") or base58 (64-byte keypair). */
+function parseKey(raw: string): Uint8Array {
+  const t = raw.trim();
+  if (t.startsWith("[")) return new Uint8Array(JSON.parse(t));
+  return new Uint8Array(getBase58Encoder().encode(t));
+}
+
+/**
+ * Key lookup order for `name` (e.g. "oracle"):
+ *   1. env `<NAME>_KEY`      JSON byte array or base58 secret (VPS-friendly)
+ *   2. env `<NAME>_KEYPATH`  path to a Solana keypair JSON file
+ *   3. `<KEYS_DIR or solana/.keys>/<name>.json`
+ * A name containing "/" is treated as a file path.
+ */
 export async function loadSigner(name: "deployer" | "oracle" | string): Promise<KeyPairSigner> {
-  const path = name.includes("/") ? name : `${ROOT}.keys/${name}.json`;
+  const up = name.toUpperCase().replace(/[^A-Z0-9]/g, "_");
+  const inline = !name.includes("/") ? process.env[`${up}_KEY`] : undefined;
+  if (inline) return createKeyPairSignerFromBytes(parseKey(inline));
+  const envPath = !name.includes("/") ? process.env[`${up}_KEYPATH`] : undefined;
+  const dir = process.env.KEYS_DIR ? process.env.KEYS_DIR.replace(/\/?$/, "/") : `${ROOT}.keys/`;
+  const path = envPath ?? (name.includes("/") ? name : `${dir}${name}.json`);
   return createKeyPairSignerFromBytes(new Uint8Array(JSON.parse(readFileSync(path, "utf8"))));
+}
+
+/** True when a key for `name` is configured through env (inline or path). */
+export function hasEnvKey(name: string): boolean {
+  const up = name.toUpperCase().replace(/[^A-Z0-9]/g, "_");
+  return !!(process.env[`${up}_KEY`] || process.env[`${up}_KEYPATH`]);
 }
 
 export function makeClient(s: KeyPairSigner) {

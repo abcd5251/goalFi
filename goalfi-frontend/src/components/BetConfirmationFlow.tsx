@@ -43,6 +43,15 @@ import { useSelectionStatuses } from "@/hooks/useSelectionStatuses";
 import { BETTING_CLOSED_TEXT, MARKET_SUSPENDED_TEXT, selectionStatusInput } from "@/lib/selectionStatus";
 import { BettingSessionError } from "@/lib/bettingSession";
 import { friendlyError, programErrorCode } from "@/solana/sdk";
+import { programLine } from "@/solana/risk";
+import { useRiskPreview, type PreviewLeg } from "@/hooks/useRiskPreview";
+import { RiskPreviewPanel } from "@/components/solana/RiskPreviewPanel";
+import { OnChainConfirmation } from "@/components/solana/OnChainConfirmation";
+
+/** Transaction signature per placed ticket (bet address). Module-level: the flow can remount after a bet. */
+const placedSignatures = new Map<string, string>();
+/** House worst case on the match before/after a placed ticket (base units), read off the preview at send time. */
+const placedWorstCase = new Map<string, { before: bigint; after: bigint }>();
 
 /** A pre-send check stopped the bet. Show the message on the banner when present. */
 class SlipBlockedError extends Error {
@@ -722,6 +731,54 @@ const BetConfirmationFlow = () => {
     setSingleOddsChange({ oldOdds: betFlowOdds, newOdds: singleStatusOdds });
   }, [singleStatusOdds, betFlowOdds]);
 
+  // Risk preview: the on-chain book and red line, read live, and the program's own acceptance check
+  // run on this slip (single: one leg; parlay: every leg's slice). Encoding is the same one the
+  // send handler uses, so what is previewed is what gets signed.
+  const previewLegs = useMemo<PreviewLeg[]>(() => {
+    if (!betFlowOpen || betFlowMode !== "place") return [];
+    try {
+      if (betFlowType === "parlay") {
+        const enc = encodeParlayMarket(
+          betFlowParlayLegs.map((leg) => ({
+            selection: leg.selection,
+            context: resolveBetMarketContext(leg.matchId, leg.matchLabel, matches),
+            explicit: leg.explicitPick,
+          })),
+        );
+        if (enc.ambiguousLegIndexes.length > 0) return [];
+        return betFlowParlayLegs.map((leg, i) => ({
+          matchId: String(leg.matchId),
+          label: leg.matchLabel,
+          marketType: enc.legEncodings[i].marketType,
+          selectionIndex: enc.legEncodings[i].selectionIndex,
+          homeLine: Number(enc.legEncodings[i].lineValue),
+        }));
+      }
+      if (!/^\d+$/.test(betFlowMatchId.trim())) return [];
+      const enc = encodeBetMarket(betFlowSelection, resolveBetMarketContext(betFlowMatchId, betFlowMatchLabel, matches));
+      if (enc.ambiguous) return [];
+      return [
+        {
+          matchId: betFlowMatchId.trim(),
+          label: betFlowMatchLabel,
+          marketType: enc.marketType,
+          selectionIndex: enc.selectionIndex,
+          homeLine: Number(enc.lineValue),
+        },
+      ];
+    } catch {
+      return [];
+    }
+  }, [betFlowOpen, betFlowMode, betFlowType, betFlowParlayLegs, betFlowMatchId, betFlowMatchLabel, betFlowSelection, matches]);
+  const riskPreview = useRiskPreview({
+    legs: previewLegs,
+    stake: betFlowStake,
+    enabled: betFlowOpen && betFlowMode === "place" && (betFlowPhase === "confirm" || betFlowPhase === "securing"),
+  });
+  const riskBlocked = riskPreview.status === "ready" && riskPreview.blocking;
+  const riskPreviewRef = useRef(riskPreview);
+  riskPreviewRef.current = riskPreview;
+
   const closeSlipForClosedMarket = useCallback((closedMatchIds: readonly string[]) => {
     const store = useAppStore.getState();
     if (store.betFlowType === "parlay") {
@@ -981,7 +1038,7 @@ const BetConfirmationFlow = () => {
         }
       }
 
-      let ticketId = uuidToBigInt(generateTicketId());
+      const ticketId = uuidToBigInt(generateTicketId());
       const isParlay = betFlowType === "parlay";
       const matchEntries = isParlay
         ? legsForSign.map((leg) => ({ matchId: leg.matchId, matchLabel: leg.matchLabel, kickoffTime: leg.kickoffTime }))
@@ -1011,11 +1068,6 @@ const BetConfirmationFlow = () => {
         if (isActuallyLive(match)) {
           throw new Error(`"${matchLabel}" is in progress — betting is closed`);
         }
-      }
-
-      const isSmart = !!vaultSmartAccount;
-      if (!isSmart) {
-        console.warn("⚠️ No smart account detected — falling back to EOA for /sign-bet user");
       }
 
       // Team-named selections ("FK Crvena Zvezda Win") only reveal which side was
@@ -1086,7 +1138,8 @@ const BetConfirmationFlow = () => {
         matchId,
         marketType: legEncodings[index].marketType,
         selectionIndex: legEncodings[index].selectionIndex,
-        line: Number(legEncodings[index].lineValue),
+        // The UI's handicap line is home-referenced; the program wants the picked side's line.
+        line: programLine(legEncodings[index].marketType, legEncodings[index].selectionIndex, Number(legEncodings[index].lineValue)),
         minOdds: withSlippage(isParlay ? legsForSign[index].odds : oddsForSign),
       }));
       void ticketId;
@@ -1094,13 +1147,17 @@ const BetConfirmationFlow = () => {
       if (superseded()) throw new Error("aborted: the slip changed before signing");
       if (!address || senderAddressRef.current !== address) throw new SlipBlockedError(WALLET_MISMATCH_TEXT);
 
-      const { bet } = await placeBet({
+      const { bet, signature } = await placeBet({
         isParlay,
         selections,
         stake: betFlowStake,
         minCombinedOdds: isParlay ? withSlippage(combinedOdds) : undefined,
       });
       useAppStore.getState().setBetFlowTicketId(bet);
+      placedSignatures.set(String(bet), signature);
+      const previewNow = riskPreviewRef.current;
+      const firstLeg = previewNow.status === "ready" ? previewNow.decision.legs[0] : undefined;
+      if (firstLeg) placedWorstCase.set(String(bet), { before: firstLeg.oldLoss, after: firstLeg.newLoss });
 
       setTxSubmitted(true);
     } catch (e: unknown) {
@@ -1398,6 +1455,20 @@ const BetConfirmationFlow = () => {
 
   const payout = betFlowPotentialPayout ?? payoutBaseUnits(betFlowStake, combinedOdds);
 
+  // Netting rebate: the program books better odds when this single reduces house risk.
+  let rebateOdds: { from: string; to: string; payout: bigint } | null = null;
+  if (betFlowType === "single" && riskPreview.status === "ready" && riskPreview.decision.accepted && riskPreview.decision.rebateBps > 0n && betFlowStake > 0n) {
+    const eff = Number((riskPreview.decision.payout * 1000n) / betFlowStake);
+    const from = formatScaledOdds(betFlowOdds);
+    const to = formatScaledOdds(eff);
+    // A rebate under half a tick of odds rounds to the same two decimals: show four so the change is visible.
+    const exact = Number((riskPreview.decision.payout * 10_000n) / betFlowStake) / 10_000;
+    rebateOdds = to === from
+      ? { from: (Number(betFlowOdds) / 1000).toFixed(4), to: exact.toFixed(4), payout: riskPreview.decision.payout }
+      : { from, to, payout: riskPreview.decision.payout };
+    if (rebateOdds.from === rebateOdds.to) rebateOdds = null;
+  }
+
   // ── Confirm phase (full screen page) ─────────────────────
   // The Confirm Bet page also stays mounted during the "securing" phase so the
   // "Securing your odds..." toast overlays the same screen instead of unmounting it.
@@ -1441,8 +1512,9 @@ const BetConfirmationFlow = () => {
           </div>
         </div>
       )}
+      <div className="fixed inset-0 z-[54] bg-[#071019]" aria-hidden />
       <div
-        className="fixed left-0 right-0 top-0 bottom-[calc(70px+env(safe-area-inset-bottom,0px))] z-[55] flex flex-col items-center"
+        className="fixed left-0 right-0 top-0 bottom-0 z-[55] flex flex-col items-center"
         style={CONFIRM_BG_STYLE}
       >
         <div className="w-full max-w-[430px] flex flex-col h-full relative">
@@ -1463,7 +1535,7 @@ const BetConfirmationFlow = () => {
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-4 pb-[37px] pt-6 flex flex-col">
+        <div className="flex-1 overflow-y-auto px-4 pb-0 pt-6 flex flex-col">
           <h1 className="mb-4 h-[44px] pt-px text-center font-oxanium text-[24px] font-bold leading-[36px] text-[#F1F9FF]">
             {betFlowType === "single" ? "Confirm Bet" : "Confirm Parlay"}
           </h1>
@@ -1478,16 +1550,13 @@ const BetConfirmationFlow = () => {
                 <ConfirmRow label="Selection" labelTone="secondary" value={betFlowSelection} />
                 <ConfirmRow label="Match" labelTone="secondary" value={betFlowMatchLabel} />
 
-                {/* Spacer between top info and financial rows */}
-                <div className="h-9" />
-
-                <ConfirmRow label="Odds" value={formatScaledOdds(betFlowOdds)} valueTone="green" />
+                <ConfirmRow label="Odds" value={rebateOdds ? `${rebateOdds.from} → ${rebateOdds.to}` : formatScaledOdds(betFlowOdds)} valueTone="green" />
                 <ConfirmRow label="Stake" value={`$${formatBaseUnitsTruncated(betFlowStake)} USDC`} />
 
                 {/* Potential Payout */}
                 <div className="flex h-[47px] items-center justify-between">
                   <span className="font-oxanium font-normal text-[12px] leading-[18px] text-[#F1F9FF]">Potential Payout</span>
-                  <span className="font-oxanium font-bold text-[20px] leading-[36px] text-[#00E676]">${formatBaseUnitsTruncated(payout)}</span>
+                  <span className="font-oxanium font-bold text-[20px] leading-[36px] text-[#00E676]">${formatBaseUnitsTruncated(rebateOdds ? rebateOdds.payout : payout)}</span>
                 </div>
               </div>
 
@@ -1535,6 +1604,16 @@ const BetConfirmationFlow = () => {
               <SettlementRuleDisclaimer className="mb-6" />
             </>
           )}
+
+          <RiskPreviewPanel
+            state={riskPreview}
+            isParlay={betFlowType === "parlay"}
+            disabled={isSecuring}
+            onUseStake={(stake) => {
+              applyBetFlowQuote({ stake });
+              setBetFlowError(null);
+            }}
+          />
 
           {stakeOffer !== null && (
             <div className="mb-4 rounded-[10px] px-4 py-3 bg-[rgba(255,193,7,0.1)]">
@@ -1682,7 +1761,7 @@ const BetConfirmationFlow = () => {
             </div>
           )}
           {/* Sign & Place Bet CTA pinned to bottom of scroll area */}
-          <div className="mt-auto flex flex-col">
+          <div className="sticky bottom-0 z-10 -mx-4 mt-auto flex flex-col bg-[#071019]/95 px-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] pt-3 backdrop-blur" style={{ borderTop: "0.5px solid rgba(241,249,255,0.07)" }}>
             <button
               onClick={() => void handleSignAndPlace()}
               disabled={
@@ -1691,6 +1770,7 @@ const BetConfirmationFlow = () => {
                 !isOnline ||
                 slipSuspended ||
                 bettingPaused ||
+                riskBlocked ||
                 singleOddsChange !== null ||
                 (betFlowType === "parlay" && liveQuoteExpired)
               }
@@ -1710,7 +1790,7 @@ const BetConfirmationFlow = () => {
               )}
             </button>
             <p className="text-center font-oxanium font-normal text-[12px] leading-[18px] text-[#9FBAD4] mt-[15px]">
-              Signing with your AA Wallet does not expose your private key
+              Your wallet signs locally; GoalFi never sees your private key
             </p>
           </div>
         </div>
@@ -1780,6 +1860,16 @@ const BetConfirmationFlow = () => {
             onDone={handleDone}
             onShare={handleShare}
             onViewMatch={betFlowMatchId ? () => handleViewMatch(betFlowMatchId) : undefined}
+            confirmation={
+              betFlowMode === "place" ? (
+                <OnChainConfirmation
+                  signature={resolvedTicketId ? placedSignatures.get(String(resolvedTicketId)) : undefined}
+                  matchId={betFlowMatchId}
+                  worstCase={resolvedTicketId ? placedWorstCase.get(String(resolvedTicketId)) : undefined}
+                  onNavigate={closeBetFlow}
+                />
+              ) : undefined
+            }
             status={betFlowMode === "place" ? null : betFlowStatus}
             matchStatus={
               ticketMatchStatusLabel(
@@ -1803,6 +1893,16 @@ const BetConfirmationFlow = () => {
             stake={betFlowStake}
             payout={payout}
             variant={betFlowMode === "place" ? "minted" : "details"}
+            confirmation={
+              betFlowMode === "place" && betFlowParlayLegs[0] ? (
+                <OnChainConfirmation
+                  signature={resolvedTicketId ? placedSignatures.get(String(resolvedTicketId)) : undefined}
+                  matchId={String(betFlowParlayLegs[0].matchId)}
+                  worstCase={resolvedTicketId ? placedWorstCase.get(String(resolvedTicketId)) : undefined}
+                  onNavigate={closeBetFlow}
+                />
+              ) : undefined
+            }
             status={betFlowStatus}
             matchStatus={parlayMatchStatusLabel(
               (liveTicket?.parlay?.legDetails ?? []).map((leg) => leg.matchStatus),

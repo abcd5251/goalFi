@@ -6,7 +6,8 @@
     "codama": "bun scripts/codama.ts",
     "setup": "bun scripts/setup.ts",
     "keeper": "bun keeper/keeper.ts",
-    "demo": "bun scripts/demo.ts"
+    "demo": "bun scripts/demo.ts",
+    "verify": "bun scripts/verify.ts"
   },
   "dependencies": {
     "@solana/kit": "^8.6.0",

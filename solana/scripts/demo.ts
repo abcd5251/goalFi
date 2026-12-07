@@ -77,6 +77,21 @@ await B.sendTransaction(
 const after2 = (await sdk.fetchMarket(rpc, m1.matchId))!;
 ok(after2.maxLoss < after1.maxLoss, `opposite flow nets the book: worst-case ${sdk.formatUsdc(after1.maxLoss)} -> ${sdk.formatUsdc(after2.maxLoss)}`);
 ok(maxLoss(after2.matrix) === after2.maxLoss, "TS mirror of the 39-state matrix agrees with the program");
+{
+  // netting rebate: the hedge (away) bet must be booked at better than the quoted odds, on the profit part only
+  const { payoutFor, nettingRebate, MAX_REBATE_BPS } = await import("../../goalfi-frontend/src/solana/risk");
+  const myBets = (await sdk.fetchBetsByOwner(rpc, bettor.address)).filter((x) => x.data.legs[0].matchId === m1.matchId && x.data.kind === 0);
+  const hedge = myBets.find((x) => x.data.legs[0].selection === 2)!;
+  const quoted = payoutFor(hedge.data.stake, BigInt(odds(m1, 2)));
+  const rebate = hedge.data.payout - quoted;
+  ok(rebate > 0n, `hedge bet received a netting rebate: payout ${sdk.formatUsdc(quoted)} -> ${sdk.formatUsdc(hedge.data.payout)} (+${(Number(rebate) * 100 / Number(quoted - hedge.data.stake)).toFixed(2)}% of profit)`);
+  ok(rebate * 10_000n <= (quoted - hedge.data.stake) * MAX_REBATE_BPS, "rebate bounded by MAX_REBATE_BPS of the profit");
+  const homeBet = myBets.find((x) => x.data.legs[0].selection === 0)!;
+  ok(homeBet.data.payout === payoutFor(homeBet.data.stake, BigInt(odds(m1, 0))), "risk-adding bet priced at the quoted odds (no rebate)");
+  ok(after2.maxLoss < after1.maxLoss, "hedge still reduces max_loss after the rebate");
+  const [bps] = nettingRebate(quoted - hedge.data.stake, after1.maxLoss, 0n, 1n, 0n);
+  ok(bps === 0n, "TS mirror: zero rebate when headroom is zero");
+}
 
 console.log("\n③ red line");
 const v1 = (await sdk.fetchVaultState(rpc))!;
@@ -112,6 +127,18 @@ ok(pBet.data.legCount === 3, `parlay @${(Number(pBet.data.odds) / 1000).toFixed(
 console.log("\n⑤ settle + auto payout");
 const vaultToken = await sdk.vaultTokenAddress();
 const before = await sdk.fetchTokenBalance(rpc, bettor.address, sdk.USDC_MINT);
+// settle_market now requires now >= kickoff: the oracle starts the sandbox matches first
+let early: number | null = null;
+try {
+  await O.sendTransaction([await sdk.getSettleMarketInstructionAsync({ oracle, vaultToken, market: await sdk.marketAddress(m1.matchId), home: 2, away: 1 })]);
+} catch (e) {
+  early = sdk.programErrorCode(e);
+}
+ok(early !== null, `settling before kickoff is refused on-chain (program error ${early})`);
+const nowS = BigInt(Math.floor(Date.now() / 1000));
+for (const m of markets) {
+  await O.sendTransaction([await sdk.getUpdateOddsInstructionAsync({ oracle, market: m.address, prices: [], status: 1, kickoff: nowS - 5n })]);
+}
 await O.sendTransaction([await sdk.getSettleMarketInstructionAsync({ oracle, vaultToken, market: await sdk.marketAddress(m1.matchId), home: 2, away: 1 })]);
 for (const m of markets.slice(1, 4)) {
   await O.sendTransaction([await sdk.getSettleMarketInstructionAsync({ oracle, vaultToken, market: m.address, home: 1, away: 0 })]);

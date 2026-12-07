@@ -67,53 +67,59 @@ export function DataSourcesPanel({ sampleMatchId, onchainMarkets }: { sampleMatc
   const live = data?.filter((r) => r.ok).length ?? 0;
 
   return (
-    <div className="rounded-[14px] border border-white/10 bg-[#0A121D] p-4">
-      <div className="flex items-center justify-between">
-        <h3 className="font-oxanium text-[16px] font-bold text-[#F1F9FF]">Data sources</h3>
-        <button onClick={() => void refetch()} className="font-oxanium text-[12px] text-[#00E676]">
-          {isFetching ? "Probing…" : "Re-probe"}
-        </button>
-      </div>
-      <p className="mt-1 font-oxanium text-[12px] text-[#9FBAD4]">
-        8 providers + 10 newsrooms → the GoalFi data platform → {onchainMarkets} on-chain price boards.{" "}
-        {data ? `${live}/${list.length} endpoints live now.` : ""}
-      </p>
+    <details className="group rounded-[14px] border border-white/10 bg-risk-surface font-oxanium">
+      <summary className="flex cursor-pointer list-none items-center gap-3 p-4 lg:px-5 [&::-webkit-details-marker]:hidden">
+        <h3 className="text-[14px] font-bold text-foreground">Data sources</h3>
+        <span className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">
+          8 providers + 10 newsrooms feed {onchainMarkets} on-chain price boards{data ? ` · ${live}/${list.length} endpoints live` : ""}
+        </span>
+        <span className="shrink-0 text-[12px] font-semibold text-risk-profit group-open:hidden">Show</span>
+        <span className="hidden shrink-0 text-[12px] font-semibold text-risk-profit group-open:inline">Hide</span>
+      </summary>
 
-      <div className="mt-3 space-y-1.5">
-        {list.map((p, i) => {
-          const r = data?.[i];
-          return (
-            <div key={p.path} className="flex items-center gap-2 rounded-[8px] bg-white/[0.03] px-2.5 py-2">
-              <span className={`h-2 w-2 shrink-0 rounded-full ${!r ? "bg-white/20" : r.ok ? "bg-[#00E676] shadow-[0_0_6px_#00E676]" : "bg-[#FF6B6B]"}`} />
-              <div className="min-w-0 flex-1">
-                <div className="truncate font-oxanium text-[13px] font-semibold text-[#F1F9FF]">{p.label}</div>
-                <div className="truncate font-oxanium text-[10px] text-[#9FBAD4]">{p.source}</div>
+      <div className="border-t border-white/5 p-4 lg:px-5">
+        <div className="flex items-center justify-between">
+          <p className="text-[12px] text-muted-foreground">Every row is probed against the GoalFi API right now.</p>
+          <button onClick={() => void refetch()} className="text-[12px] text-risk-profit">
+            {isFetching ? "Probing…" : "Re-probe"}
+          </button>
+        </div>
+
+        <div className="mt-3 grid gap-1.5 lg:grid-cols-2">
+          {list.map((p, i) => {
+            const r = data?.[i];
+            return (
+              <div key={p.path} className="flex items-center gap-2 rounded-[8px] bg-risk-raised px-2.5 py-2">
+                <span className={`h-2 w-2 shrink-0 rounded-full ${!r ? "bg-white/20" : r.ok ? "bg-risk-profit" : "bg-risk-loss"}`} />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[13px] font-semibold text-foreground">{p.label}</div>
+                  <div className="truncate text-[10px] text-muted-foreground">{p.source}</div>
+                </div>
+                <div className="text-right text-[11px] text-muted-foreground">
+                  {r?.count != null && <div className="text-foreground">{r.count} items</div>}
+                  {r && <div>{r.ms} ms</div>}
+                </div>
               </div>
-              <div className="text-right font-oxanium text-[11px] text-[#9FBAD4]">
-                {r?.count != null && <div className="text-[#F1F9FF]">{r.count} items</div>}
-                {r && <div>{r.ms} ms</div>}
-              </div>
+            );
+          })}
+        </div>
+
+        <div className="mt-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Upstream providers</div>
+        <div className="mt-2 grid gap-x-6 gap-y-2 lg:grid-cols-2">
+          {PROVIDERS.map((p) => (
+            <div key={p.name}>
+              <div className="text-[12px] font-semibold text-foreground">{p.name}</div>
+              <div className="text-[11px] leading-snug text-muted-foreground">{p.feeds}</div>
             </div>
-          );
-        })}
-      </div>
+          ))}
+        </div>
 
-      <div className="mt-4 font-oxanium text-[12px] uppercase tracking-wider text-[#9FBAD4]">Upstream providers</div>
-      <div className="mt-2 space-y-2">
-        {PROVIDERS.map((p) => (
-          <div key={p.name}>
-            <div className="font-oxanium text-[13px] font-semibold text-[#F1F9FF]">{p.name}</div>
-            <div className="font-oxanium text-[11px] leading-snug text-[#9FBAD4]">{p.feeds}</div>
-          </div>
-        ))}
+        <div className="mt-4 rounded-[10px] border border-risk-profit/30 bg-risk-profit/5 p-3 text-[11px] leading-relaxed text-foreground/80">
+          <span className="font-bold text-risk-profit">Price pipeline · </span>
+          Pinnacle de-vig → re-vig with house edge (2.5% 1X2, 3% lines) → capped at Betfair lay → quantised ×1000 → keeper pushes to the
+          match's Solana price board → <code>place_bet</code> books the 39-state matrix and enforces the red line in the same instruction.
+        </div>
       </div>
-
-      <div className="mt-4 rounded-[10px] border border-[#00E676]/30 bg-[#00E676]/5 p-3 font-oxanium text-[11px] leading-relaxed text-[#C8E6D5]">
-        <span className="font-bold text-[#00E676]">Price pipeline · </span>
-        Pinnacle de-vig → re-vig with house edge (2.5% 1X2, 3% lines) → capped at Betfair lay → quantised ×1000 →
-        keeper pushes to the match's Solana price board → <code>place_bet</code> books the 39-state matrix and enforces the red line in
-        the same instruction.
-      </div>
-    </div>
+    </details>
   );
 }

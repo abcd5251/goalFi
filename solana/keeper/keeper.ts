@@ -8,13 +8,14 @@
 //             so winners are paid automatically without having to come back.
 //
 // Usage:
-//   bun keeper/keeper.ts                    # loop forever (default 60s)
+//   bun keeper/keeper.ts                    # loop forever (default 60s) + GET /health + gas station
+//   FLOW_BOT=1 bun keeper/keeper.ts         # also run the market-flow simulator (keeper/flowbot.ts)
 //   bun keeper/keeper.ts --once             # one cycle
 //   bun keeper/keeper.ts settle <id> <h> <a>   # demo: force-settle a match at a score
 //   bun keeper/keeper.ts void <id>             # demo: void a match
 import { address as toAddress, lamports, type Instruction } from "@solana/kit";
 import { getTransferSolInstruction } from "@solana-program/system";
-import { CLUSTER, GOALFI_API, loadSigner, makeClient } from "../scripts/env";
+import { CLUSTER, GOALFI_API, RPC_URL, hasEnvKey, loadSigner, makeClient } from "../scripts/env";
 import * as sdk from "../../goalfi-frontend/src/solana/sdk";
 
 const INTERVAL = Number(process.env.KEEPER_INTERVAL ?? 60) * 1000;
@@ -166,51 +167,131 @@ async function crankPayouts() {
   if (n) log(`payouts: cranked ${n} bets`);
 }
 
+const health = { startedAt: Date.now(), lastCycleAt: 0, lastCycleMs: 0, cycles: 0, lastError: null as string | null };
+
 async function cycle() {
-  await syncPrices().catch((e) => log("prices error", e.message));
-  await settleFinished().catch((e) => log("settle error", e.message));
-  await crankPayouts().catch((e) => log("payout error", e.message));
-  const v = await sdk.fetchVaultState(rpc);
-  if (v) log(`vault: TVL ${sdk.formatUsdc(v.tvl)} | NAV ${v.nav.toFixed(4)} | util ${v.utilizationPct.toFixed(2)}% | reserve ${sdk.formatUsdc(v.vault.reserve)}`);
+  const t0 = Date.now();
+  let err: string | null = null;
+  const guard = (name: string) => (e: Error) => {
+    err = `${name}: ${e.message?.slice(0, 160)}`;
+    log(`${name} error`, e.message);
+  };
+  await syncPrices().catch(guard("prices"));
+  await settleFinished().catch(guard("settle"));
+  await crankPayouts().catch(guard("payout"));
+  try {
+    const v = await sdk.fetchVaultState(rpc);
+    if (v) log(`vault: TVL ${sdk.formatUsdc(v.tvl)} | NAV ${v.nav.toFixed(4)} | util ${v.utilizationPct.toFixed(2)}% | reserve ${sdk.formatUsdc(v.vault.reserve)}`);
+  } catch (e) {
+    guard("vault")(e as Error);
+  }
+  health.cycles++;
+  health.lastCycleMs = Date.now() - t0;
+  health.lastError = err;
+  // a cycle that only failed on RPC/API errors still counts as "alive"; /health reports lastError
+  health.lastCycleAt = Date.now();
 }
 
-// ── Devnet gas station for the in-app Demo Wallet ─────────────────────────
-// A first-time visitor gets 0.05 SOL (fees + bet-account rent) so they can try GoalFi without
-// installing a wallet. Test SOL only; per-address cooldown; never on mainnet.
-const GAS_PORT = Number(process.env.GAS_PORT ?? 8790);
-const GAS_LAMPORTS = 50_000_000n;
-const gasCooldown = new Map<string, number>();
-function startGasStation() {
-  const deployer = loadSigner("deployer");
-  const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type", "access-control-allow-methods": "POST, OPTIONS" };
+// ── HTTP: GET /health + devnet gas station (POST /fund) ───────────────────
+// A first-time visitor gets a little SOL (fees + bet-account rent) so they can try GoalFi without
+// installing a wallet. Test SOL only; never enable on mainnet. Abuse limits (all env-tunable):
+//   per pubkey : 1 funding / GAS_COOLDOWN_MIN minutes, and only if its balance is below GAS_LOW_SOL (0.02); a wallet below that re-funds even inside the cooldown (15 s floor)
+//   per IP     : GAS_PER_IP_DAY fundings / 24h
+//   global     : GAS_DAILY_CAP_SOL SOL / 24h, and never below GAS_MIN_SPONSOR_SOL left in the sponsor
+const env = process.env;
+const GAS_PORT = Number(env.GAS_STATION_PORT ?? env.GAS_PORT ?? 8790);
+const HOST = env.HOST ?? "0.0.0.0";
+const GAS_ENABLED = env.GAS_STATION !== "0";
+const GAS_LAMPORTS = BigInt(Math.round(Number(env.GAS_FUND_SOL ?? 0.2) * 1e9));
+const GAS_LOW_LAMPORTS = BigInt(Math.round(Number(env.GAS_LOW_SOL ?? 0.02) * 1e9)); // below this a wallet may re-fund inside the cooldown
+const GAS_MIN_GAP_MS = 15_000; // anti-spam floor between two fundings of the same pubkey
+const GAS_PER_IP_DAY = Number(env.GAS_PER_IP_DAY ?? (CLUSTER === "devnet" ? 5 : 50));
+const GAS_DAILY_CAP = BigInt(Math.round(Number(env.GAS_DAILY_CAP_SOL ?? (CLUSTER === "devnet" ? 5 : 1000)) * 1e9));
+const GAS_MIN_SPONSOR = BigInt(Math.round(Number(env.GAS_MIN_SPONSOR_SOL ?? (CLUSTER === "devnet" ? 2 : 1)) * 1e9));
+const TRUST_PROXY = env.TRUST_PROXY === "1"; // read the client IP from CF-Connecting-IP / X-Forwarded-For
+const ALLOWED_ORIGINS = (env.CORS_ORIGINS ?? "https://goalfi.fulinlabs.com").split(",").map((o) => o.trim()).filter(Boolean);
+const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
+const allowOrigin = (o: string | null) => (o && (ALLOWED_ORIGINS.includes("*") || ALLOWED_ORIGINS.includes(o) || (CLUSTER === "localnet" && LOCAL_ORIGIN.test(o))) ? o : null);
+
+const gasByPubkey = new Map<string, number>();
+const gasByIp = new Map<string, number[]>();
+let gasWindow: { at: number; lamports: bigint }[] = [];
+
+function startServer() {
+  const sponsorName = hasEnvKey("sponsor") ? "sponsor" : "deployer";
+  const sponsorP = GAS_ENABLED ? loadSigner(sponsorName) : null;
   Bun.serve({
     port: GAS_PORT,
-    async fetch(req) {
-      if (req.method === "OPTIONS") return new Response(null, { headers: cors });
-      if (new URL(req.url).pathname !== "/fund" || req.method !== "POST") return new Response("not found", { status: 404, headers: cors });
+    hostname: HOST,
+    async fetch(req, server) {
+      const url = new URL(req.url);
+      const origin = allowOrigin(req.headers.get("origin"));
+      const cors: Record<string, string> = {
+        "access-control-allow-headers": "content-type",
+        "access-control-allow-methods": "GET, POST, OPTIONS",
+        vary: "origin",
+        ...(origin ? { "access-control-allow-origin": origin } : {}),
+      };
+      if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+      if (url.pathname === "/health" && req.method === "GET") {
+        const now = Date.now();
+        const age = health.lastCycleAt ? Math.round((now - health.lastCycleAt) / 1000) : null;
+        const stale = age === null ? now - health.startedAt > 3 * INTERVAL : age > (INTERVAL / 1000) * 3 + 60;
+        return Response.json(
+          {
+            ok: !stale,
+            cluster: CLUSTER,
+            oracle: oracle.address,
+            uptimeSec: Math.round((now - health.startedAt) / 1000),
+            lastCycleAt: health.lastCycleAt ? new Date(health.lastCycleAt).toISOString() : null,
+            lastCycleAgeSec: age,
+            lastCycleMs: health.lastCycleMs,
+            cycles: health.cycles,
+            lastError: health.lastError,
+            gasStation: GAS_ENABLED,
+          },
+          { status: stale ? 503 : 200, headers: cors },
+        );
+      }
+      if (!GAS_ENABLED || url.pathname !== "/fund" || req.method !== "POST") return new Response("not found", { status: 404, headers: cors });
+      const deny = (status: number, reason: string) => Response.json({ ok: false, reason }, { status, headers: cors });
       try {
-        const { address } = (await req.json()) as { address: string };
+        const ip = (TRUST_PROXY ? req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() : null) ?? server.requestIP(req)?.address ?? "unknown";
+        const text = await req.text();
+        if (text.length > 512) return deny(413, "body too large");
+        const { address } = JSON.parse(text) as { address: string };
         const to = toAddress(address);
-        const last = gasCooldown.get(to) ?? 0;
-        if (Date.now() - last < 10 * 60_000) return Response.json({ ok: false, reason: "cooldown" }, { status: 429, headers: cors });
+        const now = Date.now();
+        const last = gasByPubkey.get(to) ?? 0;
+        if (now - last < GAS_MIN_GAP_MS) return deny(429, "cooldown");
         const bal = await rpc.getBalance(to).send();
-        if (bal.value >= 20_000_000n) return Response.json({ ok: true, funded: false }, { headers: cors });
-        gasCooldown.set(to, Date.now());
-        const d = await deployer;
-        const c = makeClient(d);
-        await c.sendTransaction([getTransferSolInstruction({ source: d, destination: to, amount: lamports(GAS_LAMPORTS) })]);
-        log(`⛽ gas station: 0.05 SOL -> ${to.slice(0, 8)}…`);
+        if (bal.value >= GAS_LOW_LAMPORTS) return Response.json({ ok: true, funded: false }, { headers: cors });
+        // a funded-but-nearly-empty wallet may re-fund within the cooldown; per-IP and global caps still apply
+        const ipHits = (gasByIp.get(ip) ?? []).filter((t) => now - t < 86_400_000);
+        if (ipHits.length >= GAS_PER_IP_DAY) return deny(429, "ip limit");
+        gasWindow = gasWindow.filter((g) => now - g.at < 86_400_000);
+        if (gasWindow.reduce((a, g) => a + g.lamports, 0n) + GAS_LAMPORTS > GAS_DAILY_CAP) return deny(429, "daily sponsor cap reached");
+        const sponsor = await sponsorP!;
+        const sBal = await rpc.getBalance(sponsor.address).send();
+        if (sBal.value < GAS_MIN_SPONSOR + GAS_LAMPORTS) return deny(503, "sponsor low");
+        // reserve the slot before sending so concurrent requests cannot overshoot the limits
+        gasByPubkey.set(to, now);
+        ipHits.push(now);
+        gasByIp.set(ip, ipHits);
+        gasWindow.push({ at: now, lamports: GAS_LAMPORTS });
+        await makeClient(sponsor).sendTransaction([getTransferSolInstruction({ source: sponsor, destination: to, amount: lamports(GAS_LAMPORTS) })]);
+        log(`gas station: ${Number(GAS_LAMPORTS) / 1e9} SOL -> ${to.slice(0, 8)}… (${ip})`);
         return Response.json({ ok: true, funded: true }, { headers: cors });
       } catch (e) {
-        return Response.json({ ok: false, reason: (e as Error).message }, { status: 400, headers: cors });
+        return deny(400, (e as Error).message?.slice(0, 120) ?? "bad request");
       }
     },
   });
-  log(`⛽ gas station listening on :${GAS_PORT}`);
+  log(`http on ${HOST}:${GAS_PORT}  GET /health${GAS_ENABLED ? "  POST /fund" : ""}  cors: ${ALLOWED_ORIGINS.join(",")}${CLUSTER === "localnet" ? " + localhost" : ""}`);
 }
 
 const [cmd, ...args] = process.argv.slice(2);
-log(`GoalFi keeper on ${CLUSTER} · oracle ${oracle.address} · API ${GOALFI_API}`);
+log(`GoalFi keeper on ${CLUSTER} (${RPC_URL}) · oracle ${oracle.address} · API ${GOALFI_API}`);
 if (cmd === "settle") {
   await settle(BigInt(args[0]), Number(args[1]), Number(args[2]));
   await crankPayouts();
@@ -220,7 +301,11 @@ if (cmd === "settle") {
 } else if (cmd === "--once") {
   await cycle();
 } else {
-  startGasStation();
+  startServer();
+  if (env.FLOW_BOT === "1") {
+    const { runFlowBot } = await import("./flowbot");
+    runFlowBot().catch((e) => log("flow bot crashed", e.message));
+  }
   for (;;) {
     await cycle();
     await new Promise((r) => setTimeout(r, INTERVAL));
