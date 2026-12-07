@@ -1,0 +1,13 @@
+{
+  "name": "goalfi-telegram-bot",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "node bot.js",
+    "dev": "node --watch bot.js"
+  },
+  "dependencies": {
+    "grammy": "^1.31.0",
+    "dotenv": "^16.4.5"
+  }
+}

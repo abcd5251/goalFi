@@ -1,0 +1,1201 @@
+{
+  "status": "confirmed",
+  "homeSource": "official",
+  "awaySource": "official",
+  "homeTeam": {
+    "id": "664",
+    "name": "Kairat Almaty",
+    "logo": "https://media.api-sports.io/football/teams/664.png",
+    "formation": "4-2-3-1",
+    "attackDirection": "down"
+  },
+  "awayTeam": {
+    "id": "3402",
+    "name": "Omonia Nicosia",
+    "logo": "https://media.api-sports.io/football/teams/3402.png",
+    "formation": "4-4-2",
+    "attackDirection": "up"
+  },
+  "homeFormation": "4-2-3-1",
+  "awayFormation": "4-4-2",
+  "homeLineup": [
+    {
+      "id": "265533",
+      "name": "Temirlan Anarbekov",
+      "number": 1,
+      "position": "G",
+      "positionLabel": "Goalkeeper",
+      "grid": "1:1",
+      "photo": "https://media.api-sports.io/football/players/265533.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "323820",
+      "name": "Aleksandr Mrynskiy",
+      "number": 24,
+      "position": "D",
+      "positionLabel": "Defender",
+      "grid": "2:4",
+      "photo": "https://media.api-sports.io/football/players/323820.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 1,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "2074",
+      "name": "Aleksandr Martynovich",
+      "number": 14,
+      "position": "D",
+      "positionLabel": "Defender",
+      "grid": "2:3",
+      "photo": "https://media.api-sports.io/football/players/2074.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 1,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "41265",
+      "name": "Lucas Áfrico",
+      "number": 44,
+      "position": "D",
+      "positionLabel": "Defender",
+      "grid": "2:2",
+      "photo": "https://media.api-sports.io/football/players/41265.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": 102,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "96329",
+      "name": "Luís Mata",
+      "number": 3,
+      "position": "D",
+      "positionLabel": "Defender",
+      "grid": "2:1",
+      "photo": "https://media.api-sports.io/football/players/96329.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "322050",
+      "name": "Damir Kasabulat",
+      "number": 4,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": "3:2",
+      "photo": "https://media.api-sports.io/football/players/322050.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": 36,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "381634",
+      "name": "Gustavo Mendonca",
+      "number": 22,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": "3:1",
+      "photo": "https://media.api-sports.io/football/players/381634.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "264531",
+      "name": "Oiva Jukkola",
+      "number": 19,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": "4:3",
+      "photo": "https://media.api-sports.io/football/players/264531.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 1,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": 80,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "19349",
+      "name": "Jaakko Oksanen",
+      "number": 13,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": "4:2",
+      "photo": "https://media.api-sports.io/football/players/19349.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 1,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "324709",
+      "name": "Lev Kurgin",
+      "number": 5,
+      "position": "D",
+      "positionLabel": "Defender",
+      "grid": "4:1",
+      "photo": "https://media.api-sports.io/football/players/324709.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": 36,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "47067",
+      "name": "Marc Gual",
+      "number": 28,
+      "position": "F",
+      "positionLabel": "Forward",
+      "grid": "5:1",
+      "photo": "https://media.api-sports.io/football/players/47067.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 1,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    }
+  ],
+  "awayLineup": [
+    {
+      "id": "370",
+      "name": "Fabiano",
+      "number": 40,
+      "position": "G",
+      "positionLabel": "Goalkeeper",
+      "grid": "1:1",
+      "photo": "https://media.api-sports.io/football/players/370.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "31077",
+      "name": "Stefan Simic",
+      "number": 27,
+      "position": "D",
+      "positionLabel": "Defender",
+      "grid": "2:4",
+      "photo": "https://media.api-sports.io/football/players/31077.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": 76,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "21699",
+      "name": "Senou Coulibaly",
+      "number": 5,
+      "position": "D",
+      "positionLabel": "Defender",
+      "grid": "2:3",
+      "photo": "https://media.api-sports.io/football/players/21699.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 2,
+        "redCards": 1,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "15411",
+      "name": "Nikolas Panagiotou",
+      "number": 30,
+      "position": "D",
+      "positionLabel": "Defender",
+      "grid": "2:2",
+      "photo": "https://media.api-sports.io/football/players/15411.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 1,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "30918",
+      "name": "Jure Balkovec",
+      "number": 29,
+      "position": "D",
+      "positionLabel": "Defender",
+      "grid": "2:1",
+      "photo": "https://media.api-sports.io/football/players/30918.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 1,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "10325",
+      "name": "Ewandro Costa",
+      "number": 11,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": "3:4",
+      "photo": "https://media.api-sports.io/football/players/10325.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": 76,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "388757",
+      "name": "Panagiotis Andreou",
+      "number": 74,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": "3:3",
+      "photo": "https://media.api-sports.io/football/players/388757.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 1,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "76868",
+      "name": "Mateo Marić",
+      "number": 14,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": "3:2",
+      "photo": "https://media.api-sports.io/football/players/76868.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 1,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "41900",
+      "name": "Mihlali Mayambela",
+      "number": 21,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": "3:1",
+      "photo": "https://media.api-sports.io/football/players/41900.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": 65,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "15392",
+      "name": "Andronikos Kakoullis",
+      "number": 9,
+      "position": "F",
+      "positionLabel": "Forward",
+      "grid": "4:2",
+      "photo": "https://media.api-sports.io/football/players/15392.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 1,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "48132",
+      "name": "Muamer Tanković",
+      "number": 22,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": "4:1",
+      "photo": "https://media.api-sports.io/football/players/48132.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": 65,
+        "subbedOutMinute": null
+      }
+    }
+  ],
+  "homeBench": [
+    {
+      "id": "301363",
+      "name": "Edmilson",
+      "number": 9,
+      "position": "F",
+      "positionLabel": "Forward",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/301363.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 2,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": 36
+      }
+    },
+    {
+      "id": "453670",
+      "name": "Ismail Bekbolat",
+      "number": 81,
+      "position": "F",
+      "positionLabel": "Forward",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/453670.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": 72,
+        "subbedOutMinute": 36
+      }
+    },
+    {
+      "id": "345422",
+      "name": "Olzhas Baibek",
+      "number": 8,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/345422.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 1,
+        "subbedInMinute": null,
+        "subbedOutMinute": 72
+      }
+    },
+    {
+      "id": "490788",
+      "name": "Azamat Tuyakbayev",
+      "number": 17,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/490788.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 1,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": 72
+      }
+    },
+    {
+      "id": "532067",
+      "name": "Mansur Birkurmanov",
+      "number": 15,
+      "position": "F",
+      "positionLabel": "Forward",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/532067.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 1,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": 80
+      }
+    },
+    {
+      "id": "265528",
+      "name": "Aleksandr Shirobokov",
+      "number": 25,
+      "position": "D",
+      "positionLabel": "Defender",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/265528.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": 102
+      }
+    },
+    {
+      "id": "532218",
+      "name": "Danila Buch",
+      "number": 30,
+      "position": "G",
+      "positionLabel": "Goalkeeper",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/532218.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "445524",
+      "name": "Sherkhan Kalmurza",
+      "number": 82,
+      "position": "G",
+      "positionLabel": "Goalkeeper",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/445524.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "111532",
+      "name": "Erkin Tapalov",
+      "number": 20,
+      "position": "D",
+      "positionLabel": "Defender",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/111532.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "531999",
+      "name": "Adlan Nurgaliev",
+      "number": 32,
+      "position": "D",
+      "positionLabel": "Defender",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/531999.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "445473",
+      "name": "Daniyar Tashpulatov",
+      "number": 59,
+      "position": "D",
+      "positionLabel": "Defender",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/445473.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "319495",
+      "name": "Adilet Sadybekov",
+      "number": 6,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/319495.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    }
+  ],
+  "awayBench": [
+    {
+      "id": "26748",
+      "name": "Tasos Chatzigiovanis",
+      "number": 10,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/26748.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 1,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": 65
+      }
+    },
+    {
+      "id": "22100",
+      "name": "Loïs Diony",
+      "number": 99,
+      "position": "F",
+      "positionLabel": "Forward",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/22100.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": 114,
+        "subbedOutMinute": 65
+      }
+    },
+    {
+      "id": "343305",
+      "name": "Andreas Christou",
+      "number": 82,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/343305.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "15371",
+      "name": "Ioannis Kousoulos",
+      "number": 31,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/15371.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 1,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": 76
+      }
+    },
+    {
+      "id": "343302",
+      "name": "Angelos Neophytou",
+      "number": 85,
+      "position": "F",
+      "positionLabel": "Forward",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/343302.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 1,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": 114
+      }
+    },
+    {
+      "id": "15396",
+      "name": "Francis Uzoho",
+      "number": 23,
+      "position": "G",
+      "positionLabel": "Goalkeeper",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/15396.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "455561",
+      "name": "Pantelis Michail",
+      "number": 78,
+      "position": "G",
+      "positionLabel": "Goalkeeper",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/455561.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "497685",
+      "name": "Christos Konstantinidis",
+      "number": 90,
+      "position": "D",
+      "positionLabel": "Defender",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/497685.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "647802",
+      "name": "Christoforou Panagiotis",
+      "number": 92,
+      "position": "D",
+      "positionLabel": "Defender",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/647802.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "540",
+      "name": "Carel Eiting",
+      "number": 6,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/540.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "347681",
+      "name": "Jaden Montnor",
+      "number": 7,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/347681.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    }
+  ],
+  "homeCoach": {
+    "id": "27978",
+    "name": "Rafael Urazbakhtin",
+    "photo": "https://media.api-sports.io/football/coachs/27978.png"
+  },
+  "awayCoach": {
+    "id": "26613",
+    "name": "Henning Berg",
+    "photo": "https://media.api-sports.io/football/coachs/26613.png"
+  },
+  "homeSubstitutions": [
+    {
+      "minute": 36,
+      "playerIn": {
+        "id": "324709",
+        "name": "L. Kurgin"
+      },
+      "playerOut": {
+        "id": "453670",
+        "name": "I. Bekbolat"
+      }
+    },
+    {
+      "minute": 36,
+      "playerIn": {
+        "id": "322050",
+        "name": "D. Kasabulat"
+      },
+      "playerOut": {
+        "id": "301363",
+        "name": "Edmilson"
+      }
+    },
+    {
+      "minute": 72,
+      "playerIn": {
+        "id": "668838",
+        "name": "G. Mendonsa"
+      },
+      "playerOut": {
+        "id": "345422",
+        "name": "O. Baybek"
+      }
+    },
+    {
+      "minute": 72,
+      "playerIn": {
+        "id": "453670",
+        "name": "I. Bekbolat"
+      },
+      "playerOut": {
+        "id": "490788",
+        "name": "A. Tuyakbaev"
+      }
+    },
+    {
+      "minute": 80,
+      "playerIn": {
+        "id": "264531",
+        "name": "O. Jukkola"
+      },
+      "playerOut": {
+        "id": "532067",
+        "name": "M. Birkurmanov"
+      }
+    },
+    {
+      "minute": 102,
+      "playerIn": {
+        "id": "41265",
+        "name": "Lucas Africo"
+      },
+      "playerOut": {
+        "id": "265528",
+        "name": "A. Shirobokov"
+      }
+    }
+  ],
+  "awaySubstitutions": [
+    {
+      "minute": 65,
+      "playerIn": {
+        "id": "48132",
+        "name": "M. Tankovic"
+      },
+      "playerOut": {
+        "id": "26748",
+        "name": "A. Chatzigiovanis"
+      }
+    },
+    {
+      "minute": 65,
+      "playerIn": {
+        "id": "41900",
+        "name": "M. Mayambela"
+      },
+      "playerOut": {
+        "id": "22100",
+        "name": "L. Diony"
+      }
+    },
+    {
+      "minute": 76,
+      "playerIn": {
+        "id": "31077",
+        "name": "S. Simic"
+      },
+      "playerOut": {
+        "id": "561359",
+        "name": "A. Christou"
+      }
+    },
+    {
+      "minute": 76,
+      "playerIn": {
+        "id": "10325",
+        "name": "Ewandro"
+      },
+      "playerOut": {
+        "id": "15371",
+        "name": "I. Kousoulos"
+      }
+    },
+    {
+      "minute": 114,
+      "playerIn": {
+        "id": "22100",
+        "name": "L. Diony"
+      },
+      "playerOut": {
+        "id": "343302",
+        "name": "A. Neofytou"
+      }
+    }
+  ],
+  "homeAbsences": [],
+  "awayAbsences": []
+}

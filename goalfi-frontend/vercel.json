@@ -1,0 +1,16 @@
+{
+  "rewrites": [
+    {
+      "source": "/matches/api/v1/(.*)",
+      "destination": "https://dev.goalfi.io/matches/api/v1/$1"
+    },
+    {
+      "source": "/vault/v6/risk-engine/(.*)",
+      "destination": "https://dev.goalfi.io/vault/v6/risk-engine/$1"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}

@@ -1,0 +1,142 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//GoalFi//LP Withdrawal QA//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:goalfi-lp-queue-20261027@goalfi.io
+DTSTAMP:20261020T080000Z
+DTSTART:20261027T074000Z
+DTEND:20261027T075000Z
+SUMMARY:GoalFi: queue 0.01 testnet LP withdrawal
+DESCRIPTION:Use Browserclaw at https://test.app.goalfi.io/profile. Confirm 
+ the Base Sepolia test wallet. Queue exactly one 0.01 delayed withdrawal th
+ rough the normal UI. Record its ID and exact releaseAt. Keep it queued. Do
+  not use MAX or duplicate an existing test queue.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:GoalFi LP withdrawal test
+TRIGGER:-PT5M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:goalfi-lp-check-20261028@goalfi.io
+DTSTAMP:20261020T080000Z
+DTSTART:20261028T073800Z
+DTEND:20261028T074800Z
+SUMMARY:GoalFi: verify delayed withdrawal release / claim
+DESCRIPTION:Open https://test.app.goalfi.io/profile with Browserclaw shortl
+ y before the recorded releaseAt. Wait until the actual backend deadline. I
+ f matured and pending\, use Claim and verify the signed request\, response
+  and successful transaction receipt. If auto-released\, record its success
+ ful receipt\; automatic release does not verify manual claim. Do not chang
+ e queue timestamps or backend scheduling.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:GoalFi LP withdrawal test
+TRIGGER:-PT5M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:goalfi-lp-queue-20261103@goalfi.io
+DTSTAMP:20261020T080000Z
+DTSTART:20261103T074000Z
+DTEND:20261103T075000Z
+SUMMARY:GoalFi: queue 0.01 testnet LP withdrawal
+DESCRIPTION:Use Browserclaw at https://test.app.goalfi.io/profile. Confirm 
+ the Base Sepolia test wallet. Queue exactly one 0.01 delayed withdrawal th
+ rough the normal UI. Record its ID and exact releaseAt. Keep it queued. Do
+  not use MAX or duplicate an existing test queue.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:GoalFi LP withdrawal test
+TRIGGER:-PT5M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:goalfi-lp-check-20261104@goalfi.io
+DTSTAMP:20261020T080000Z
+DTSTART:20261104T073800Z
+DTEND:20261104T074800Z
+SUMMARY:GoalFi: verify delayed withdrawal release / claim
+DESCRIPTION:Open https://test.app.goalfi.io/profile with Browserclaw shortl
+ y before the recorded releaseAt. Wait until the actual backend deadline. I
+ f matured and pending\, use Claim and verify the signed request\, response
+  and successful transaction receipt. If auto-released\, record its success
+ ful receipt\; automatic release does not verify manual claim. Do not chang
+ e queue timestamps or backend scheduling.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:GoalFi LP withdrawal test
+TRIGGER:-PT5M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:goalfi-lp-queue-20261110@goalfi.io
+DTSTAMP:20261020T080000Z
+DTSTART:20261110T074000Z
+DTEND:20261110T075000Z
+SUMMARY:GoalFi: queue 0.01 testnet LP withdrawal
+DESCRIPTION:Use Browserclaw at https://test.app.goalfi.io/profile. Confirm 
+ the Base Sepolia test wallet. Queue exactly one 0.01 delayed withdrawal th
+ rough the normal UI. Record its ID and exact releaseAt. Keep it queued. Do
+  not use MAX or duplicate an existing test queue.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:GoalFi LP withdrawal test
+TRIGGER:-PT5M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:goalfi-lp-check-20261111@goalfi.io
+DTSTAMP:20261020T080000Z
+DTSTART:20261111T073800Z
+DTEND:20261111T074800Z
+SUMMARY:GoalFi: verify delayed withdrawal release / claim
+DESCRIPTION:Open https://test.app.goalfi.io/profile with Browserclaw shortl
+ y before the recorded releaseAt. Wait until the actual backend deadline. I
+ f matured and pending\, use Claim and verify the signed request\, response
+  and successful transaction receipt. If auto-released\, record its success
+ ful receipt\; automatic release does not verify manual claim. Do not chang
+ e queue timestamps or backend scheduling.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:GoalFi LP withdrawal test
+TRIGGER:-PT5M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:goalfi-lp-queue-20261117@goalfi.io
+DTSTAMP:20261020T080000Z
+DTSTART:20261117T074000Z
+DTEND:20261117T075000Z
+SUMMARY:GoalFi: queue 0.01 testnet LP withdrawal
+DESCRIPTION:Use Browserclaw at https://test.app.goalfi.io/profile. Confirm 
+ the Base Sepolia test wallet. Queue exactly one 0.01 delayed withdrawal th
+ rough the normal UI. Record its ID and exact releaseAt. Keep it queued. Do
+  not use MAX or duplicate an existing test queue.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:GoalFi LP withdrawal test
+TRIGGER:-PT5M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:goalfi-lp-check-20261118@goalfi.io
+DTSTAMP:20261020T080000Z
+DTSTART:20261118T073800Z
+DTEND:20261118T074800Z
+SUMMARY:GoalFi: verify delayed withdrawal release / claim
+DESCRIPTION:Open https://test.app.goalfi.io/profile with Browserclaw shortl
+ y before the recorded releaseAt. Wait until the actual backend deadline. I
+ f matured and pending\, use Claim and verify the signed request\, response
+  and successful transaction receipt. If auto-released\, record its success
+ ful receipt\; automatic release does not verify manual claim. Do not chang
+ e queue timestamps or backend scheduling.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:GoalFi LP withdrawal test
+TRIGGER:-PT5M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

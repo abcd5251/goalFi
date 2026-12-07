@@ -1,0 +1,248 @@
+name: Deploy frontend
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-frontend
+  cancel-in-progress: false
+
+env:
+  DEPLOY_HOST: 3.72.72.2
+  DEPLOY_USER: ubuntu
+  DEPLOY_ROOT: /var/www/goalfi
+
+jobs:
+  deploy:
+    name: Test, build, and deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.2.22
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # tsc catches the wiring mistakes a unit test never reaches (a prop that was renamed, a
+      # field the backend type no longer has) and costs seconds, so it gates the deploy too.
+      - name: Type-check
+        run: bun run typecheck
+
+      # Errors only: the remaining warnings are react-refresh hints for dev hot reload.
+      - name: Lint
+        run: bun run lint
+
+      # With coverage, so the floor in vitest.config.ts is enforced, not just reported.
+      - name: Run tests
+        run: bun run test:coverage
+
+      # A missing SENTRY_AUTH_TOKEN makes the build skip the source map upload
+      # silently, which ships minified stack traces. Surface it in the log.
+      - name: Check Sentry upload credentials
+        run: |
+          if [ -n "${{ secrets.SENTRY_AUTH_TOKEN }}" ]; then
+            echo "SENTRY_AUTH_TOKEN=set — source maps will be uploaded"
+          else
+            echo "::warning::SENTRY_AUTH_TOKEN is unset — this release will have minified stack traces in Sentry"
+          fi
+
+      # A warning here used to be enough, but a warning is exactly how the app
+      # ended up on the public RPC for so long: nobody reads a green build. The
+      # fallback chain in src/config/rpc.ts keeps a bad config from white-
+      # screening users, which also means a bad config ships invisibly. So the
+      # gate is hard — a release that cannot name its own RPC does not deploy.
+      - name: Require a frontend RPC endpoint
+        env:
+          VITE_RPC_URL: ${{ secrets.VITE_RPC_URL }}
+        run: |
+          if [ -z "$VITE_RPC_URL" ]; then
+            echo "::error::VITE_RPC_URL secret is unset. Set it to the goalfi-frontend Alchemy app URL (Settings → Secrets and variables → Actions). Without it the bundle silently falls back to rate-limited public nodes, which answer -32011 for eth_call and break every contract read."
+            exit 1
+          fi
+          case "$VITE_RPC_URL" in
+            https://*) ;;
+            *) echo "::error::VITE_RPC_URL must be an https:// URL, got '${VITE_RPC_URL%%/v2/*}...'"; exit 1 ;;
+          esac
+          # Guards against someone "fixing" a future outage by pasting a public
+          # endpoint into the secret, which would reintroduce the original bug.
+          case "$VITE_RPC_URL" in
+            *sepolia.base.org*|*publicnode.com*|*drpc.org*|*tenderly.co*)
+              echo "::error::VITE_RPC_URL points at a public endpoint. Those belong in the src/config/rpc.ts fallback list, not the primary — the primary must be a dedicated provider."
+              exit 1 ;;
+          esac
+          echo "VITE_RPC_URL=set (${VITE_RPC_URL%%/v2/*}/v2/***)"
+
+      # Catches a revoked, mistyped or quota-dead key, and an allowlist that has
+      # lost app.goalfi.io, before any of it reaches a browser. The Origin header
+      # is required: the key is domain-allowlisted, so an originless request from
+      # a CI runner is refused even when the key is perfectly healthy.
+      #
+      # eth_call specifically. A dead RPC still answers eth_chainId and
+      # eth_blockNumber off a cache layer while every state read fails — that
+      # asymmetry is the whole failure this pipeline exists to catch, so probing
+      # a cheap method would sail straight past it.
+      #
+      # Retried, because allowlist edits take minutes to propagate and flap
+      # between edges while they do. A deploy should not fail on that.
+      - name: Verify the RPC endpoint serves contract reads
+        env:
+          VITE_RPC_URL: ${{ secrets.VITE_RPC_URL }}
+        run: |
+          probe() {
+            curl --silent --max-time 20 \
+              --header 'content-type: application/json' \
+              --header 'Origin: https://app.goalfi.io' \
+              --data '{"jsonrpc":"2.0","id":1,"method":"eth_call","params":[{"to":"0x4200000000000000000000000000000000000006","data":"0x06fdde03"},"latest"]}' \
+              "$VITE_RPC_URL"
+          }
+          for attempt in 1 2 3 4 5; do
+            body="$(probe || true)"
+            case "$body" in
+              *'"result"'*)
+                echo "eth_call served (attempt ${attempt}) — key is live and app.goalfi.io is allowlisted"
+                exit 0 ;;
+            esac
+            echo "attempt ${attempt}/5 failed: ${body:-<no response>}"
+            [ "$attempt" = 5 ] || sleep 30
+          done
+          echo "::error::The RPC endpoint would not serve eth_call after 5 attempts. Check the key is active, has Node API enabled, is under quota, and lists app.goalfi.io on its Domain allowlist."
+          exit 1
+
+      - name: Build production frontend
+        env:
+          # Dedicated frontend Alchemy app (Node API only, domain-allowlisted to
+          # app.goalfi.io + test.app.goalfi.io). A secret only to keep it out of
+          # git — Vite compiles it into the bundle, so it is readable by anyone
+          # with devtools. The allowlist, not secrecy, is what limits abuse, and
+          # it must stay a frontend-only key: the backend services on the VPS
+          # have their own, and sharing one would put their quota behind a
+          # public URL. Unset, the build falls back to the public nodes in
+          # src/config/rpc.ts, where sepolia.base.org used to be hardcoded —
+          # that endpoint answers -32011 for eth_call whenever its state
+          # backend is unhealthy, which breaks every contract read in the app.
+          VITE_RPC_URL: ${{ secrets.VITE_RPC_URL }}
+          VITE_API_ORIGIN: /matches
+          VITE_RISK_ENGINE_BASE: /vault/v6/risk-engine
+          # Public value — it only identifies where events are sent.
+          VITE_SENTRY_DSN: https://14773ec266898a97cee925323486daa1@o4511936670400512.ingest.us.sentry.io/4511936672825344
+          # Build-time only: uploads source maps, then deletes them from dist/
+          # so they are never served. GITHUB_SHA names the release.
+          SENTRY_ORG: goalfi-io
+          SENTRY_PROJECT: goalfi-frontend
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: bun run build
+
+      # Vite inlines import.meta.env at build time, so a secret that is present
+      # in the job but misspelled in the env: block above would vanish silently
+      # and the bundle would ship on the fallback nodes. Assert on the artefact
+      # itself rather than trusting that the wiring held.
+      - name: Confirm the RPC endpoint reached the bundle
+        env:
+          VITE_RPC_URL: ${{ secrets.VITE_RPC_URL }}
+        run: |
+          host="$(printf '%s' "$VITE_RPC_URL" | sed -E 's|^https://([^/]+).*|\1|')"
+          if ! grep -rqF "$host" dist/assets/*.js; then
+            echo "::error::${host} is absent from dist/assets — the build did not pick up VITE_RPC_URL, so this bundle would run on public fallback nodes."
+            exit 1
+          fi
+          echo "${host} is present in the bundle"
+
+      - name: Package release
+        run: tar -C dist -czf "goalfi-${GITHUB_SHA}.tar.gz" .
+
+      - name: Configure SSH
+        env:
+          EC2_SSH_PRIVATE_KEY: ${{ secrets.EC2_SSH_PRIVATE_KEY }}
+        run: |
+          test -n "$EC2_SSH_PRIVATE_KEY"
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$EC2_SSH_PRIVATE_KEY" > ~/.ssh/goalfi_ec2
+          chmod 600 ~/.ssh/goalfi_ec2
+          cat >> ~/.ssh/known_hosts <<'EOF'
+          3.72.72.2 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKEVWE34oNMYuhFKIwa3+v6heORURW812B0VRqfgZtCv
+          EOF
+
+      - name: Upload release
+        run: |
+          scp -i ~/.ssh/goalfi_ec2 \
+            "goalfi-${GITHUB_SHA}.tar.gz" \
+            "${DEPLOY_USER}@${DEPLOY_HOST}:/tmp/goalfi-${GITHUB_SHA}.tar.gz"
+
+      - name: Activate release
+        env:
+          RELEASE_NAME: ${{ github.sha }}-${{ github.run_id }}
+        run: |
+          ssh -i ~/.ssh/goalfi_ec2 "${DEPLOY_USER}@${DEPLOY_HOST}" \
+            "RELEASE_NAME='${RELEASE_NAME}' ARCHIVE='/tmp/goalfi-${GITHUB_SHA}.tar.gz' DEPLOY_ROOT='${DEPLOY_ROOT}' bash -s" <<'REMOTE'
+          set -euo pipefail
+
+          release_dir="${DEPLOY_ROOT}/releases/${RELEASE_NAME}"
+          sudo install -d -m 755 "$release_dir"
+          sudo tar -xzf "$ARCHIVE" -C "$release_dir"
+          sudo chown -R root:root "$release_dir"
+          sudo find "$release_dir" -type d -exec chmod 755 {} +
+          sudo find "$release_dir" -type f -exec chmod 644 {} +
+          sudo ln -sfn "$release_dir" "${DEPLOY_ROOT}/current.new"
+          sudo mv -Tf "${DEPLOY_ROOT}/current.new" "${DEPLOY_ROOT}/current"
+          sudo nginx -t
+          sudo systemctl reload nginx
+          rm -f "$ARCHIVE"
+
+          cd "${DEPLOY_ROOT}/releases"
+          mapfile -t old_releases < <(ls -1dt -- */ 2>/dev/null | tail -n +6)
+          if ((${#old_releases[@]})); then
+            sudo rm -rf -- "${old_releases[@]}"
+          fi
+          REMOTE
+
+      - name: Verify deployment
+        run: |
+          for hostname in app.goalfi.io test.app.goalfi.io; do
+            curl --fail --silent --show-error --location \
+              --resolve "${hostname}:80:${DEPLOY_HOST}" \
+              --resolve "${hostname}:443:${DEPLOY_HOST}" \
+              --output /dev/null \
+              "http://${hostname}/"
+          done
+
+      # `Verify deployment` only proves `/` answers. This opens the live site the way a phone does:
+      # every JS chunk index.html names, the smart parlay, and each leg's match. See
+      # scripts/smoke.mjs. A check retries a few times before it counts as a failure.
+      - name: Smoke test the live release
+        id: smoke
+        run: node scripts/smoke.mjs https://app.goalfi.io
+
+      # A release that fails the smoke test is on users' phones already, so put the previous one
+      # back first and debug second. The release dir just activated is the newest; the one before
+      # it is what users had a minute ago.
+      - name: Roll back to the previous release
+        if: failure() && steps.smoke.outcome == 'failure'
+        run: |
+          ssh -i ~/.ssh/goalfi_ec2 "${DEPLOY_USER}@${DEPLOY_HOST}" \
+            "DEPLOY_ROOT='${DEPLOY_ROOT}' bash -s" <<'REMOTE'
+          set -euo pipefail
+          cd "${DEPLOY_ROOT}/releases"
+          previous="$(ls -1dt -- */ | sed -n 2p | tr -d '/')"
+          if [ -z "$previous" ]; then
+            echo "::error::No previous release to roll back to"
+            exit 1
+          fi
+          sudo ln -sfn "${DEPLOY_ROOT}/releases/${previous}" "${DEPLOY_ROOT}/current.new"
+          sudo mv -Tf "${DEPLOY_ROOT}/current.new" "${DEPLOY_ROOT}/current"
+          sudo nginx -t
+          sudo systemctl reload nginx
+          echo "::warning::Smoke test failed — rolled back to ${previous}"
+          REMOTE

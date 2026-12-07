@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- viewport-fit=cover is what makes env(safe-area-inset-*) resolve to a
+         non-zero value on notched iPhones. Without it the bottom nav's inset
+         padding was dead code and the home indicator overlapped the tab labels.
+         user-scalable is deliberately left unlocked — pinch zoom is an
+         accessibility requirement. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <title>GoalFi — Sports Prediction & Trading</title>
+    <meta name="description" content="GoalFi — Mobile-first sports prediction and trading platform with AI-powered odds and live match insights." />
+    <meta name="author" content="GoalFi" />
+
+    <!-- Matches --background (#060A14) so the browser chrome and the overscroll
+         area do not flash white against the dark UI. -->
+    <meta name="theme-color" content="#060A14" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <!-- `default` rather than `black-translucent`: translucent would pull page
+         content up under the status bar, which would break the pixel-perfect
+         header spacing. -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="GoalFi" />
+    <meta name="mobile-web-app-capable" content="yes" />
+
+    <link rel="icon" href="/favicon.ico">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+    <link rel="manifest" href="/site.webmanifest">
+
+    <!-- Both families in one request. Oxanium was previously requested twice
+         (here and again via an @import at the top of index.css); a CSS @import
+         is the worst possible placement because the browser cannot discover the
+         font until the 139 KB stylesheet has downloaded and parsed. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Oxanium:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+    />
+
+    <meta property="og:title" content="GoalFi — Sports Prediction & Trading" />
+    <meta property="og:description" content="AI-powered sports prediction and trading platform with live match insights." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="GoalFi" />
+    <meta property="og:image" content="/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="GoalFi — Sports Prediction & Trading" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="GoalFi — Sports Prediction & Trading" />
+    <meta name="twitter:description" content="AI-powered sports prediction and trading platform with live match insights." />
+    <meta name="twitter:image" content="/og-image.png" />
+
+    <!-- The app renders nothing until ~2.5 MB of JS has downloaded, parsed and
+         mounted four nested providers, so FCP used to fire on a white page.
+         Painting the shell's own background from the HTML response means the
+         first frame is the app's colour instead of white. Intentionally empty
+         of content — a fake skeleton would misrepresent the design. -->
+    <style>
+      html, body { margin: 0; background: #060A14; }
+      #root { min-height: 100dvh; background: #060A14; }
+    </style>
+  </head>
+
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

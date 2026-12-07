@@ -1,0 +1,66 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Vitest coverage output (`bun run test:coverage`).
+coverage
+
+# Rollup bundle-analyzer output (`vite build` with the visualizer plugin).
+dist-analyze
+
+# Legacy Vercel deploy metadata — this project ships to EC2 via
+# .github/workflows/deploy.yml, so a local `vercel` link is developer-only state.
+.vercel/
+
+# This project uses bun — ignore npm lockfile
+package-lock.json
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Backup files
+*.bak
+
+CONTEXT
+
+# Local environment files may contain API credentials or signing keys.
+.env
+.env.*
+!.env.example
+
+# Private keys and certificate bundles.
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa*
+id_ed25519*
+
+.antigravitycli
+.omp
+
+# @sentry/vite-plugin reads the auth token from here for local release builds
+.env.sentry-build-plugin
+
+# TypeScript incremental build cache — a local build artifact.
+*.tsbuildinfo

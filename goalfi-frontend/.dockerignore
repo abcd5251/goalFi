@@ -1,0 +1,16 @@
+node_modules
+dist
+dist-ssr
+output
+.expect
+.vercel
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+CONTEXT
+vault-buddy-main 02-27-59-110
+telegram-bot/node_modules

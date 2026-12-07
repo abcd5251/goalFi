@@ -1,0 +1,267 @@
+/*
+ * Fonts are loaded from a single <link> in index.html. An @import here forced a
+ * three-hop critical chain: fetch the 139 KB stylesheet, parse it, only then
+ * discover the font CSS, then fetch the woff2.
+ */
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* The app is dark-only. Without this, Chrome/Edge on Windows, Linux and Android paint
+       native scrollbars, checkboxes and other form controls in their light theme (bright
+       white bars beside dark panels). macOS hides the problem behind overlay scrollbars. */
+    color-scheme: dark;
+    --background: 223 54% 5%; /* #060A14 */
+    --foreground: 210 100% 97%; /* #F1F8FF */
+    --card: 214 31% 12%;
+    --card-foreground: 210 100% 97%;
+    --popover: 214 31% 12%;
+    --popover-foreground: 210 100% 97%;
+    --primary: 151 100% 45%; /* #00E676 */
+    --primary-foreground: 223 54% 5%;
+    --secondary: 191 100% 50%; /* #00CFFF */
+    --secondary-foreground: 223 54% 5%;
+    --muted: 214 31% 12%;
+    --muted-foreground: 209 37% 72%; /* #9EBAD3 */
+    --accent: 70 100% 50%; /* #D4FF00 */
+    --accent-foreground: 223 54% 5%;
+    --destructive: 0 100% 63%; /* #FF4444 */
+    --destructive-foreground: 210 100% 97%;
+    --border: 212 22% 24%;
+    --input: 212 22% 24%;
+    --ring: 151 100% 45%;
+    /* 8px, so `rounded-lg` / `-md` / `-sm` land on the design system's 8 / 6 / 4. The shadcn
+       template shipped 14px, which made every `rounded-lg` button and tile visibly rounder
+       than its `rounded-[8px]` neighbours (designer note, Frame 17). */
+    --radius: 0.5rem;
+
+    --goalfi-bg: 223 54% 5%; /* #060A14 */
+    --goalfi-surface: 214 31% 12%;
+    --goalfi-tab-container: 217 28% 16%;
+    --goalfi-panel-red: 223 54% 5%;
+    --goalfi-card-red: 214 31% 12%;
+    --goalfi-panel-yellow: 223 54% 5%;
+    --goalfi-card-yellow: 214 31% 12%;
+    --goalfi-tab-active-badge: 210 39% 17%; /* #1A2B3C */
+    --goalfi-card-ai: 203 77% 14%;
+    --goalfi-neon-blue: 191 100% 50%; /* #00CFFF */
+    --goalfi-neon-green: 151 100% 45%; /* #00E676 */
+    --goalfi-lime: 70 100% 50%; /* #D4FF00 */
+    --goalfi-warning-red: 0 100% 63%; /* #FF4444 */
+    --goalfi-gold: 40 71% 53%; /* #DDAA33 */
+    --goalfi-muted: 209 37% 72%; /* #9EBAD3 */
+    --goalfi-card-dark: 210 39% 17%; /* #1A2B3C */
+    --goalfi-orange: 35 100% 50%;
+
+    --sidebar-background: 223 54% 5%;
+    --sidebar-foreground: 210 100% 97%;
+    --sidebar-primary: 151 100% 45%;
+    --sidebar-primary-foreground: 223 54% 5%;
+    --sidebar-accent: 214 31% 12%;
+    --sidebar-accent-foreground: 210 100% 97%;
+    --sidebar-border: 212 22% 24%;
+    --sidebar-ring: 151 100% 45%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    min-height: 100%;
+    background: hsl(var(--background));
+  }
+  html {
+    overscroll-behavior: none;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+    font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  #root {
+    overflow: hidden;
+  }
+
+  /*
+   * iOS/Android paint a grey-blue flash rectangle over any tapped element by
+   * default, which reads as a rendering glitch against this dark UI.
+   */
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /*
+   * `manipulation` drops the 300ms double-tap-to-zoom wait, so the bottom nav
+   * and the odds pills respond to a second tap instead of zooming the page.
+   */
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+}
+
+/*
+ * Keep document-level rubber banding from pulling the whole application (and
+ * its fixed bottom navigation) off screen on iOS. The shell is the only
+ * vertical scroll container and follows the visible, dynamic viewport.
+ */
+/*
+ * One app background, and scrolling does not move it (Figma 2193:2650).
+ *
+ * Every tab used to paint its own: a flat #060A14 on Trade, `bg-background` on
+ * Feed, and a radial glow on Match that sat on a `min-h-screen` child and so
+ * slid away as the list scrolled. The glow now lives on the scroll container
+ * itself — `background-attachment: scroll` on a scroller is fixed relative to
+ * the element, not its content — so it holds still under every tab. Pages are
+ * transparent; only sticky headers keep an opaque fill, which they need to hide
+ * the content passing under them.
+ */
+.app-background {
+  background: radial-gradient(
+    ellipse at 50% 100%,
+    rgba(19, 40, 63, 1) 0%,
+    rgba(13, 28, 44, 1) 20%,
+    rgba(7, 16, 25, 1) 40%
+  );
+}
+
+.app-shell {
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Tailwind's screen utilities use 100vh; use the visible viewport on mobile. */
+@supports (height: 100dvh) {
+  .min-h-screen {
+    min-height: 100dvh;
+  }
+
+  .h-screen {
+    height: 100dvh;
+  }
+}
+
+/* GoalFi Animations */
+
+@keyframes marquee {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+@keyframes bounce-star {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.3); }
+}
+
+@keyframes radar-draw {
+  0% { stroke-dashoffset: 1000; }
+  100% { stroke-dashoffset: 0; }
+}
+
+@keyframes slide-up {
+  0% { transform: translateY(100%); }
+  100% { transform: translateY(0); }
+}
+
+@keyframes fade-scale-in {
+  0% { opacity: 0; transform: scale(0.95); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+.animate-marquee { animation: marquee 20s linear infinite; }
+.animate-shimmer {
+  background: linear-gradient(90deg, hsl(240 27% 14%) 25%, hsl(240 16% 21%) 50%, hsl(240 27% 14%) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+}
+.animate-bounce-star { animation: bounce-star 200ms ease-out; }
+.animate-radar-draw {
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000;
+  animation: radar-draw 1s ease-in forwards;
+}
+.animate-slide-up { animation: slide-up 200ms ease-out; }
+.animate-fade-scale-in { animation: fade-scale-in 180ms ease-out; }
+
+@keyframes countdown-urgent {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+.animate-countdown-urgent {
+  animation: countdown-urgent 1s ease-in-out infinite;
+  color: hsl(var(--goalfi-warning-red));
+}
+
+/* Scrollbar styling */
+.hide-scrollbar::-webkit-scrollbar { display: none; }
+.hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 10px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(0, 230, 118, 0.3);
+  border-radius: 10px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 230, 118, 0.5);
+}
+
+/* Glassmorphism utility */
+.glass {
+  background: hsl(0 0% 100% / 0.05);
+  backdrop-filter: blur(12px);
+  border: 1px solid hsl(0 0% 100% / 0.1);
+}
+
+/* Currency amount fields
+ *
+ * The three money sheets (Add Liquidity, Withdraw Liquidity, Withdraw USDC) use
+ * `input[type=number]` for its numeric keypad on mobile, but the native spinner arrows
+ * render inside the field and collide with the unit suffix and Max button sitting in the
+ * same row — visible as a stray up/down control between the amount and "gUSDC". No design
+ * shows that control, and the up/down step is meaningless for a currency amount.
+ *
+ * Scoped to the app's own fields so the Playground's debug inputs keep their steppers.
+ */
+.amount-input::-webkit-outer-spin-button,
+.amount-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.amount-input {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+/* Dev / ?debug only: outline anything standing in for missing data (see lib/fallback.ts). */
+html[data-debug] [data-fallback] {
+  outline: 2px dashed #ff00ff;
+  outline-offset: -2px;
+}

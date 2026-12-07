@@ -1,0 +1,1597 @@
+{
+  "status": "confirmed",
+  "homeSource": "official",
+  "awaySource": "official",
+  "homeTeam": {
+    "id": "124",
+    "name": "Fluminense",
+    "logo": "https://media.api-sports.io/football/teams/124.png",
+    "formation": "4-2-3-1",
+    "attackDirection": "down"
+  },
+  "awayTeam": {
+    "id": "118",
+    "name": "Bahia",
+    "logo": "https://media.api-sports.io/football/teams/118.png",
+    "formation": "4-2-3-1",
+    "attackDirection": "up"
+  },
+  "homeFormation": "4-2-3-1",
+  "awayFormation": "4-2-3-1",
+  "homeLineup": [
+    {
+      "id": "10080",
+      "name": "Fábio",
+      "number": 1,
+      "position": "G",
+      "positionLabel": "Goalkeeper",
+      "grid": "1:1",
+      "photo": "https://media.api-sports.io/football/players/10080.png",
+      "rating": {
+        "value": 6.6,
+        "tier": "average",
+        "source": "match"
+      },
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "10267",
+      "name": "Samuel Xavier",
+      "number": 2,
+      "position": "D",
+      "positionLabel": "Defender",
+      "grid": "2:4",
+      "photo": "https://media.api-sports.io/football/players/10267.png",
+      "rating": {
+        "value": 7.3,
+        "tier": "average",
+        "source": "match"
+      },
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "10017",
+      "name": "Ignácio",
+      "number": 4,
+      "position": "D",
+      "positionLabel": "Defender",
+      "grid": "2:3",
+      "photo": "https://media.api-sports.io/football/players/10017.png",
+      "rating": {
+        "value": 7,
+        "tier": "average",
+        "source": "match"
+      },
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 1,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "6337",
+      "name": "Juan Pablo Freytes",
+      "number": 22,
+      "position": "D",
+      "positionLabel": "Defender",
+      "grid": "2:2",
+      "photo": "https://media.api-sports.io/football/players/6337.png",
+      "rating": {
+        "value": 6.9,
+        "tier": "average",
+        "source": "match"
+      },
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": 42,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "10163",
+      "name": "Renê",
+      "number": 6,
+      "position": "D",
+      "positionLabel": "Defender",
+      "grid": "2:1",
+      "photo": "https://media.api-sports.io/football/players/10163.png",
+      "rating": {
+        "value": 7,
+        "tier": "average",
+        "source": "match"
+      },
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "10396",
+      "name": "Nonato",
+      "number": 16,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": "3:2",
+      "photo": "https://media.api-sports.io/football/players/10396.png",
+      "rating": {
+        "value": 6.9,
+        "tier": "average",
+        "source": "match"
+      },
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "280245",
+      "name": "Martinelli",
+      "number": 8,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": "3:1",
+      "photo": "https://media.api-sports.io/football/players/280245.png",
+      "rating": {
+        "value": 7.3,
+        "tier": "average",
+        "source": "match"
+      },
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": 62,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "51603",
+      "name": "Agustín Canobbio",
+      "number": 17,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": "4:3",
+      "photo": "https://media.api-sports.io/football/players/51603.png",
+      "rating": {
+        "value": 7.2,
+        "tier": "average",
+        "source": "match"
+      },
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "50763",
+      "name": "Luciano Acosta",
+      "number": 32,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": "4:2",
+      "photo": "https://media.api-sports.io/football/players/50763.png",
+      "rating": {
+        "value": 6.9,
+        "tier": "average",
+        "source": "match"
+      },
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": 62,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "2454",
+      "name": "Yeferson Soteldo",
+      "number": 30,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": "4:1",
+      "photo": "https://media.api-sports.io/football/players/2454.png",
+      "rating": {
+        "value": 6.3,
+        "tier": "below",
+        "source": "match"
+      },
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "12705",
+      "name": "Hulk",
+      "number": 7,
+      "position": "F",
+      "positionLabel": "Forward",
+      "grid": "5:1",
+      "photo": "https://media.api-sports.io/football/players/12705.png",
+      "rating": {
+        "value": 7.2,
+        "tier": "average",
+        "source": "match"
+      },
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": 75,
+        "subbedOutMinute": null
+      }
+    }
+  ],
+  "awayLineup": [
+    {
+      "id": "9512",
+      "name": "Ronaldo",
+      "number": 1,
+      "position": "G",
+      "positionLabel": "Goalkeeper",
+      "grid": "1:1",
+      "photo": "https://media.api-sports.io/football/players/9512.png",
+      "rating": {
+        "value": 9.3,
+        "tier": "good",
+        "source": "match"
+      },
+      "age": 29,
+      "heightCm": 194,
+      "club": {
+        "id": "118",
+        "name": "Bahia",
+        "logo": "https://media.api-sports.io/football/teams/118.png"
+      },
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "459837",
+      "name": "Román Gómez",
+      "number": 31,
+      "position": "D",
+      "positionLabel": "Defender",
+      "grid": "2:4",
+      "photo": "https://media.api-sports.io/football/players/459837.png",
+      "rating": {
+        "value": 6.9,
+        "tier": "average",
+        "source": "match"
+      },
+      "age": 22,
+      "heightCm": null,
+      "club": {
+        "id": "118",
+        "name": "Bahia",
+        "logo": "https://media.api-sports.io/football/teams/118.png"
+      },
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "350808",
+      "name": "Marcos Victor",
+      "number": 44,
+      "position": "D",
+      "positionLabel": "Defender",
+      "grid": "2:3",
+      "photo": "https://media.api-sports.io/football/players/350808.png",
+      "rating": {
+        "value": 7.6,
+        "tier": "good",
+        "source": "match"
+      },
+      "age": 24,
+      "heightCm": null,
+      "club": {
+        "id": "118",
+        "name": "Bahia",
+        "logo": "https://media.api-sports.io/football/teams/118.png"
+      },
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "129880",
+      "name": "Santiago Ramos Mingo",
+      "number": 21,
+      "position": "D",
+      "positionLabel": "Defender",
+      "grid": "2:2",
+      "photo": "https://media.api-sports.io/football/players/129880.png",
+      "rating": {
+        "value": 7,
+        "tier": "average",
+        "source": "match"
+      },
+      "age": 24,
+      "heightCm": 186,
+      "club": {
+        "id": "118",
+        "name": "Bahia",
+        "logo": "https://media.api-sports.io/football/teams/118.png"
+      },
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "197383",
+      "name": "Luciano Juba",
+      "number": 46,
+      "position": "D",
+      "positionLabel": "Defender",
+      "grid": "2:1",
+      "photo": "https://media.api-sports.io/football/players/197383.png",
+      "rating": {
+        "value": 7,
+        "tier": "average",
+        "source": "match"
+      },
+      "age": 26,
+      "heightCm": 176,
+      "club": {
+        "id": "118",
+        "name": "Bahia",
+        "logo": "https://media.api-sports.io/football/teams/118.png"
+      },
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": 65,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "51545",
+      "name": "Nicolás Acevedo",
+      "number": 5,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": "3:2",
+      "photo": "https://media.api-sports.io/football/players/51545.png",
+      "rating": {
+        "value": 7,
+        "tier": "average",
+        "source": "match"
+      },
+      "age": 27,
+      "heightCm": 173,
+      "club": {
+        "id": "118",
+        "name": "Bahia",
+        "logo": "https://media.api-sports.io/football/teams/118.png"
+      },
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "9954",
+      "name": "Rodrigo Nestor",
+      "number": 11,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": "3:1",
+      "photo": "https://media.api-sports.io/football/players/9954.png",
+      "rating": {
+        "value": 6.5,
+        "tier": "average",
+        "source": "match"
+      },
+      "age": 25,
+      "heightCm": 175,
+      "club": {
+        "id": "118",
+        "name": "Bahia",
+        "logo": "https://media.api-sports.io/football/teams/118.png"
+      },
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "9854",
+      "name": "Ademir",
+      "number": 7,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": "4:3",
+      "photo": "https://media.api-sports.io/football/players/9854.png",
+      "rating": {
+        "value": 6.3,
+        "tier": "below",
+        "source": "match"
+      },
+      "age": 31,
+      "heightCm": 172,
+      "club": {
+        "id": "118",
+        "name": "Bahia",
+        "logo": "https://media.api-sports.io/football/teams/118.png"
+      },
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": 65,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "9994",
+      "name": "Jean Lucas",
+      "number": 6,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": "4:2",
+      "photo": "https://media.api-sports.io/football/players/9994.png",
+      "rating": {
+        "value": 6.7,
+        "tier": "average",
+        "source": "match"
+      },
+      "age": 28,
+      "heightCm": 181,
+      "club": {
+        "id": "118",
+        "name": "Bahia",
+        "logo": "https://media.api-sports.io/football/teams/118.png"
+      },
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": 74,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "303127",
+      "name": "Erick Pulga",
+      "number": 16,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": "4:1",
+      "photo": "https://media.api-sports.io/football/players/303127.png",
+      "rating": {
+        "value": 6.5,
+        "tier": "average",
+        "source": "match"
+      },
+      "age": 25,
+      "heightCm": 169,
+      "club": {
+        "id": "118",
+        "name": "Bahia",
+        "logo": "https://media.api-sports.io/football/teams/118.png"
+      },
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 1,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": 75,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "311344",
+      "name": "Alejo Véliz",
+      "number": 9,
+      "position": "F",
+      "positionLabel": "Forward",
+      "grid": "5:1",
+      "photo": "https://media.api-sports.io/football/players/311344.png",
+      "rating": {
+        "value": 6.3,
+        "tier": "below",
+        "source": "match"
+      },
+      "age": 22,
+      "heightCm": 186,
+      "club": {
+        "id": "118",
+        "name": "Bahia",
+        "logo": "https://media.api-sports.io/football/teams/118.png"
+      },
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": 88,
+        "subbedOutMinute": null
+      }
+    }
+  ],
+  "homeBench": [
+    {
+      "id": "180866",
+      "name": "Marcelo Pitaluga",
+      "number": 27,
+      "position": "G",
+      "positionLabel": "Goalkeeper",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/180866.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "9874",
+      "name": "Guga",
+      "number": 23,
+      "position": "D",
+      "positionLabel": "Defender",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/9874.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "259",
+      "name": "Thiago Silva",
+      "number": 3,
+      "position": "D",
+      "positionLabel": "Defender",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/259.png",
+      "rating": {
+        "value": 6.7,
+        "tier": "average",
+        "source": "match"
+      },
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": 62,
+        "subbedOutMinute": 42
+      }
+    },
+    {
+      "id": "9872",
+      "name": "Igor Rabello",
+      "number": 21,
+      "position": "D",
+      "positionLabel": "Defender",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/9872.png",
+      "rating": {
+        "value": 6.9,
+        "tier": "average",
+        "source": "match"
+      },
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": 62
+      }
+    },
+    {
+      "id": "266267",
+      "name": "Hércules",
+      "number": 35,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/266267.png",
+      "rating": {
+        "value": 6.9,
+        "tier": "average",
+        "source": "match"
+      },
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": 62
+      }
+    },
+    {
+      "id": "51214",
+      "name": "Jefferson Savarino",
+      "number": 11,
+      "position": "F",
+      "positionLabel": "Forward",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/51214.png",
+      "rating": {
+        "value": 7,
+        "tier": "average",
+        "source": "match"
+      },
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": 62
+      }
+    },
+    {
+      "id": "10501",
+      "name": "Alisson",
+      "number": 25,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/10501.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "1262",
+      "name": "Otávio",
+      "number": 94,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/1262.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "502726",
+      "name": "Riquelme Felipe",
+      "number": 28,
+      "position": "F",
+      "positionLabel": "Forward",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/502726.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "70849",
+      "name": "Kevin Serna",
+      "number": 90,
+      "position": "F",
+      "positionLabel": "Forward",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/70849.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "10311",
+      "name": "Ganso",
+      "number": 10,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/10311.png",
+      "rating": null,
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "13523",
+      "name": "Germán Cano",
+      "number": 14,
+      "position": "F",
+      "positionLabel": "Forward",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/13523.png",
+      "rating": {
+        "value": 6.9,
+        "tier": "average",
+        "source": "match"
+      },
+      "age": null,
+      "heightCm": null,
+      "club": null,
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": 75
+      }
+    }
+  ],
+  "awayBench": [
+    {
+      "id": "6225",
+      "name": "Guido Herrera",
+      "number": 17,
+      "position": "G",
+      "positionLabel": "Goalkeeper",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/6225.png",
+      "rating": null,
+      "age": 34,
+      "heightCm": 187,
+      "club": {
+        "id": "118",
+        "name": "Bahia",
+        "logo": "https://media.api-sports.io/football/teams/118.png"
+      },
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "454562",
+      "name": "Luiz Gustavo",
+      "number": 43,
+      "position": "D",
+      "positionLabel": "Defender",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/454562.png",
+      "rating": null,
+      "age": 20,
+      "heightCm": 188,
+      "club": {
+        "id": "118",
+        "name": "Bahia",
+        "logo": "https://media.api-sports.io/football/teams/118.png"
+      },
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "10059",
+      "name": "Kanu",
+      "number": 4,
+      "position": "D",
+      "positionLabel": "Defender",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/10059.png",
+      "rating": {
+        "value": 6.7,
+        "tier": "average",
+        "source": "season"
+      },
+      "age": 29,
+      "heightCm": 186,
+      "club": {
+        "id": "118",
+        "name": "Bahia",
+        "logo": "https://media.api-sports.io/football/teams/118.png"
+      },
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "454145",
+      "name": "Wendel Passos",
+      "number": 67,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/454145.png",
+      "rating": null,
+      "age": 20,
+      "heightCm": 182,
+      "club": {
+        "id": "118",
+        "name": "Bahia",
+        "logo": "https://media.api-sports.io/football/teams/118.png"
+      },
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "510204",
+      "name": "David Martins",
+      "number": 63,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/510204.png",
+      "rating": {
+        "value": 6.6,
+        "tier": "average",
+        "source": "match"
+      },
+      "age": 18,
+      "heightCm": null,
+      "club": {
+        "id": "118",
+        "name": "Bahia",
+        "logo": "https://media.api-sports.io/football/teams/118.png"
+      },
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": 74
+      }
+    },
+    {
+      "id": "525667",
+      "name": "Kauê Furquim",
+      "number": 57,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/525667.png",
+      "rating": {
+        "value": 6.7,
+        "tier": "average",
+        "source": "match"
+      },
+      "age": 26,
+      "heightCm": null,
+      "club": {
+        "id": "118",
+        "name": "Bahia",
+        "logo": "https://media.api-sports.io/football/teams/118.png"
+      },
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": 75
+      }
+    },
+    {
+      "id": "454147",
+      "name": "Ruan Pablo",
+      "number": 77,
+      "position": "F",
+      "positionLabel": "Forward",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/454147.png",
+      "rating": null,
+      "age": 18,
+      "heightCm": 183,
+      "club": {
+        "id": "118",
+        "name": "Bahia",
+        "logo": "https://media.api-sports.io/football/teams/118.png"
+      },
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "51701",
+      "name": "Michel Araújo",
+      "number": 15,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/51701.png",
+      "rating": {
+        "value": 6.3,
+        "tier": "below",
+        "source": "match"
+      },
+      "age": 29,
+      "heightCm": 178,
+      "club": {
+        "id": "118",
+        "name": "Bahia",
+        "logo": "https://media.api-sports.io/football/teams/118.png"
+      },
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": 65
+      }
+    },
+    {
+      "id": "10168",
+      "name": "Everton Ribeiro",
+      "number": 10,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/10168.png",
+      "rating": {
+        "value": 6.2,
+        "tier": "below",
+        "source": "match"
+      },
+      "age": 37,
+      "heightCm": 171,
+      "club": {
+        "id": "118",
+        "name": "Bahia",
+        "logo": "https://media.api-sports.io/football/teams/118.png"
+      },
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": 65
+      }
+    },
+    {
+      "id": "355253",
+      "name": "Mateo Sanabria",
+      "number": 23,
+      "position": "F",
+      "positionLabel": "Forward",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/355253.png",
+      "rating": {
+        "value": 6.7,
+        "tier": "average",
+        "source": "season"
+      },
+      "age": 22,
+      "heightCm": 178,
+      "club": {
+        "id": "118",
+        "name": "Bahia",
+        "logo": "https://media.api-sports.io/football/teams/118.png"
+      },
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "407265",
+      "name": "Sidney Duarte",
+      "number": 55,
+      "position": "M",
+      "positionLabel": "Midfielder",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/407265.png",
+      "rating": null,
+      "age": 20,
+      "heightCm": 168,
+      "club": {
+        "id": "118",
+        "name": "Bahia",
+        "logo": "https://media.api-sports.io/football/teams/118.png"
+      },
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": null
+      }
+    },
+    {
+      "id": "47319",
+      "name": "Willian José",
+      "number": 12,
+      "position": "F",
+      "positionLabel": "Forward",
+      "grid": null,
+      "photo": "https://media.api-sports.io/football/players/47319.png",
+      "rating": {
+        "value": 6.7,
+        "tier": "average",
+        "source": "season"
+      },
+      "age": 34,
+      "heightCm": 189,
+      "club": {
+        "id": "118",
+        "name": "Bahia",
+        "logo": "https://media.api-sports.io/football/teams/118.png"
+      },
+      "events": {
+        "goals": 0,
+        "ownGoals": 0,
+        "yellowCards": 0,
+        "redCards": 0,
+        "secondYellowCards": 0,
+        "missedPenalties": 0,
+        "subbedInMinute": null,
+        "subbedOutMinute": 88
+      }
+    }
+  ],
+  "homeCoach": {
+    "id": "846",
+    "name": "Francisco Zubeldia Luis",
+    "photo": "https://media.api-sports.io/football/coachs/846.png"
+  },
+  "awayCoach": {
+    "id": "25694",
+    "name": "Ceni Rogerio",
+    "photo": "https://media.api-sports.io/football/coachs/25694.png"
+  },
+  "homeSubstitutions": [
+    {
+      "minute": 42,
+      "playerIn": {
+        "id": "6337",
+        "name": "J. Freytes"
+      },
+      "playerOut": {
+        "id": "259",
+        "name": "Thiago Silva"
+      }
+    },
+    {
+      "minute": 62,
+      "playerIn": {
+        "id": "50763",
+        "name": "L. Acosta"
+      },
+      "playerOut": {
+        "id": "51214",
+        "name": "J. Savarino"
+      }
+    },
+    {
+      "minute": 62,
+      "playerIn": {
+        "id": "259",
+        "name": "Thiago Silva"
+      },
+      "playerOut": {
+        "id": "9872",
+        "name": "Igor Rabello"
+      }
+    },
+    {
+      "minute": 62,
+      "playerIn": {
+        "id": "280245",
+        "name": "Martinelli"
+      },
+      "playerOut": {
+        "id": "266267",
+        "name": "Hercules"
+      }
+    },
+    {
+      "minute": 75,
+      "playerIn": {
+        "id": "12705",
+        "name": "Hulk"
+      },
+      "playerOut": {
+        "id": "13523",
+        "name": "G. Cano"
+      }
+    }
+  ],
+  "awaySubstitutions": [
+    {
+      "minute": 65,
+      "playerIn": {
+        "id": "9854",
+        "name": "Ademir"
+      },
+      "playerOut": {
+        "id": "10168",
+        "name": "Everton Ribeiro"
+      }
+    },
+    {
+      "minute": 65,
+      "playerIn": {
+        "id": "197383",
+        "name": "Luciano Juba"
+      },
+      "playerOut": {
+        "id": "51701",
+        "name": "Michel Araujo"
+      }
+    },
+    {
+      "minute": 74,
+      "playerIn": {
+        "id": "9994",
+        "name": "Jean Lucas"
+      },
+      "playerOut": {
+        "id": "510204",
+        "name": "David Martins"
+      }
+    },
+    {
+      "minute": 75,
+      "playerIn": {
+        "id": "303127",
+        "name": "Erick Pulga"
+      },
+      "playerOut": {
+        "id": "525667",
+        "name": "Kaue Junior"
+      }
+    },
+    {
+      "minute": 88,
+      "playerIn": {
+        "id": "311344",
+        "name": "A. Veliz"
+      },
+      "playerOut": {
+        "id": "47319",
+        "name": "Willian Jose"
+      }
+    }
+  ],
+  "homeAbsences": [
+    {
+      "playerId": "282692",
+      "name": "Jemmes",
+      "number": null,
+      "photo": "https://media.api-sports.io/football/players/282692.png",
+      "position": null,
+      "type": "injury",
+      "reason": "Thigh Injury",
+      "rating": null
+    },
+    {
+      "playerId": "297522",
+      "name": "John Kennedy",
+      "number": null,
+      "photo": "https://media.api-sports.io/football/players/297522.png",
+      "position": null,
+      "type": "suspension",
+      "reason": "Red Card",
+      "rating": null
+    },
+    {
+      "playerId": "634370",
+      "name": "Matheus Reis",
+      "number": null,
+      "photo": "https://media.api-sports.io/football/players/634370.png",
+      "position": null,
+      "type": "injury",
+      "reason": "Knee Injury",
+      "rating": null
+    },
+    {
+      "playerId": "13715",
+      "name": "J. Millan",
+      "number": null,
+      "photo": "https://media.api-sports.io/football/players/13715.png",
+      "position": null,
+      "type": "injury",
+      "reason": "Thigh Injury",
+      "rating": null
+    },
+    {
+      "playerId": "2038",
+      "name": "Guilherme Arana",
+      "number": null,
+      "photo": "https://media.api-sports.io/football/players/2038.png",
+      "position": null,
+      "type": "injury",
+      "reason": "Injury",
+      "rating": null
+    },
+    {
+      "playerId": "70849",
+      "name": "K. Serna",
+      "number": null,
+      "photo": "https://media.api-sports.io/football/players/70849.png",
+      "position": null,
+      "type": "injury",
+      "reason": "Injury",
+      "rating": null
+    }
+  ],
+  "awayAbsences": [
+    {
+      "playerId": "180236",
+      "name": "Caio Alexandre",
+      "number": 8,
+      "photo": "https://media.api-sports.io/football/players/180236.png",
+      "position": "Midfielder",
+      "type": "injury",
+      "reason": "Hamstring Injury",
+      "rating": {
+        "value": 6.8,
+        "tier": "average",
+        "source": "season"
+      }
+    },
+    {
+      "playerId": "10351",
+      "name": "David Duarte",
+      "number": 33,
+      "photo": "https://media.api-sports.io/football/players/10351.png",
+      "position": "Defender",
+      "type": "suspension",
+      "reason": "Yellow Cards",
+      "rating": {
+        "value": 7.3,
+        "tier": "average",
+        "source": "season"
+      }
+    },
+    {
+      "playerId": "10109",
+      "name": "Leo Vieira",
+      "number": 22,
+      "photo": "https://media.api-sports.io/football/players/10109.png",
+      "position": "Goalkeeper",
+      "type": "injury",
+      "reason": "Knee Injury",
+      "rating": {
+        "value": 7.2,
+        "tier": "average",
+        "source": "season"
+      }
+    },
+    {
+      "playerId": "162138",
+      "name": "M. Moreno",
+      "number": null,
+      "photo": "https://media.api-sports.io/football/players/162138.png",
+      "position": null,
+      "type": "injury",
+      "reason": "Lacking Match Fitness",
+      "rating": null
+    },
+    {
+      "playerId": "67902",
+      "name": "C. Olivera",
+      "number": 99,
+      "photo": "https://media.api-sports.io/football/players/67902.png",
+      "position": "Attacker",
+      "type": "injury",
+      "reason": "Ankle Injury",
+      "rating": {
+        "value": 6.9,
+        "tier": "average",
+        "source": "season"
+      }
+    },
+    {
+      "playerId": "411433",
+      "name": "Ze Guilherme",
+      "number": 66,
+      "photo": "https://media.api-sports.io/football/players/411433.png",
+      "position": "Defender",
+      "type": "suspension",
+      "reason": "Yellow Cards",
+      "rating": {
+        "value": 6.9,
+        "tier": "average",
+        "source": "season"
+      }
+    },
+    {
+      "playerId": "10130",
+      "name": "Erick",
+      "number": 14,
+      "photo": "https://media.api-sports.io/football/players/10130.png",
+      "position": "Midfielder",
+      "type": "injury",
+      "reason": "Inactive",
+      "rating": {
+        "value": 6.8,
+        "tier": "average",
+        "source": "season"
+      }
+    }
+  ]
+}

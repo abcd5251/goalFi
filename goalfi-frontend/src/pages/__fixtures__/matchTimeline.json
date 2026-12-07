@@ -1,0 +1,276 @@
+{
+  "events": [
+    {
+      "id": "1591938:24:-:664:264531:Card:Yellow Card",
+      "min": "24'",
+      "icon": "🟨",
+      "text": "Yellow card — O. Jukkola (Kairat Almaty)",
+      "side": "home",
+      "type": "card"
+    },
+    {
+      "id": "1591938:26:-:3402:15392:Card:Red Card",
+      "min": "26'",
+      "icon": "🟥",
+      "text": "Red card — A. Kakoullis (Omonia Nicosia)",
+      "side": "away",
+      "type": "card"
+    },
+    {
+      "id": "1591938:36:-:664:324709:subst:Substitution 1",
+      "min": "36'",
+      "icon": "🔄",
+      "text": "L. Kurgin ⇢ I. Bekbolat (Kairat Almaty)",
+      "side": "home",
+      "type": "subst"
+    },
+    {
+      "id": "1591938:36:-:664:322050:subst:Substitution 2",
+      "min": "36'",
+      "icon": "🔄",
+      "text": "D. Kasabulat ⇢ Edmilson (Kairat Almaty)",
+      "side": "home",
+      "type": "subst"
+    },
+    {
+      "id": "1591938:37:-:664:301363:Goal:Normal Goal",
+      "min": "37'",
+      "icon": "⚽",
+      "text": "Goal — Edmilson (Kairat Almaty) · assist: L. Mata",
+      "side": "home",
+      "type": "goal"
+    },
+    {
+      "id": "1591938:41:-:664:323820:Card:Yellow Card",
+      "min": "41'",
+      "icon": "🟨",
+      "text": "Yellow card — A. Mrynskiy (Kairat Almaty)",
+      "side": "home",
+      "type": "card"
+    },
+    {
+      "id": "1591938:65:-:3402:48132:subst:Substitution 1",
+      "min": "65'",
+      "icon": "🔄",
+      "text": "M. Tankovic ⇢ A. Chatzigiovanis (Omonia Nicosia)",
+      "side": "away",
+      "type": "subst"
+    },
+    {
+      "id": "1591938:65:-:3402:41900:subst:Substitution 2",
+      "min": "65'",
+      "icon": "🔄",
+      "text": "M. Mayambela ⇢ L. Diony (Omonia Nicosia)",
+      "side": "away",
+      "type": "subst"
+    },
+    {
+      "id": "1591938:67:-:664:668838:Card:Yellow Card",
+      "min": "67'",
+      "icon": "🟨",
+      "text": "Yellow card — G. Mendonsa (Kairat Almaty)",
+      "side": "home",
+      "type": "card"
+    },
+    {
+      "id": "1591938:68:-:3402:21699:Card:Yellow Card",
+      "min": "68'",
+      "icon": "🟨",
+      "text": "Yellow card — S. Coulibaly (Omonia Nicosia)",
+      "side": "away",
+      "type": "card"
+    },
+    {
+      "id": "1591938:72:-:664:668838:subst:Substitution 3",
+      "min": "72'",
+      "icon": "🔄",
+      "text": "G. Mendonsa ⇢ O. Baybek (Kairat Almaty)",
+      "side": "home",
+      "type": "subst"
+    },
+    {
+      "id": "1591938:72:-:664:453670:subst:Substitution 4",
+      "min": "72'",
+      "icon": "🔄",
+      "text": "I. Bekbolat ⇢ A. Tuyakbaev (Kairat Almaty)",
+      "side": "home",
+      "type": "subst"
+    },
+    {
+      "id": "1591938:76:-:3402:31077:subst:Substitution 3",
+      "min": "76'",
+      "icon": "🔄",
+      "text": "S. Simic ⇢ A. Christou (Omonia Nicosia)",
+      "side": "away",
+      "type": "subst"
+    },
+    {
+      "id": "1591938:76:-:3402:10325:subst:Substitution 4",
+      "min": "76'",
+      "icon": "🔄",
+      "text": "Ewandro ⇢ I. Kousoulos (Omonia Nicosia)",
+      "side": "away",
+      "type": "subst"
+    },
+    {
+      "id": "1591938:80:-:664:264531:subst:Substitution 5",
+      "min": "80'",
+      "icon": "🔄",
+      "text": "O. Jukkola ⇢ M. Birkurmanov (Kairat Almaty)",
+      "side": "home",
+      "type": "subst"
+    },
+    {
+      "id": "1591938:96:-:3402:76868:Card:Yellow Card",
+      "min": "96'",
+      "icon": "🟨",
+      "text": "Yellow card — M. Maric (Omonia Nicosia)",
+      "side": "away",
+      "type": "card"
+    },
+    {
+      "id": "1591938:102:-:664:41265:subst:Substitution 6",
+      "min": "102'",
+      "icon": "🔄",
+      "text": "Lucas Africo ⇢ A. Shirobokov (Kairat Almaty)",
+      "side": "home",
+      "type": "subst"
+    },
+    {
+      "id": "1591938:111:-:3402:21699:Card:Yellow Card",
+      "min": "111'",
+      "icon": "🟨",
+      "text": "Yellow card — S. Coulibaly (Omonia Nicosia)",
+      "side": "away",
+      "type": "card"
+    },
+    {
+      "id": "1591938:111:-:3402:21699:Card:Red Card",
+      "min": "111'",
+      "icon": "🟥",
+      "text": "Red card — S. Coulibaly (Omonia Nicosia)",
+      "side": "away",
+      "type": "card"
+    },
+    {
+      "id": "1591938:114:-:3402:22100:subst:Substitution 5",
+      "min": "114'",
+      "icon": "🔄",
+      "text": "L. Diony ⇢ A. Neofytou (Omonia Nicosia)",
+      "side": "away",
+      "type": "subst"
+    },
+    {
+      "id": "1591938:120:1:664:301363:Goal:Penalty",
+      "min": "120+1'",
+      "icon": "⚽",
+      "text": "Penalty goal — Edmilson (Kairat Almaty)",
+      "side": "home",
+      "type": "goal"
+    },
+    {
+      "id": "1591938:120:1:3402:26748:Goal:Penalty",
+      "min": "120+1'",
+      "icon": "⚽",
+      "text": "Penalty goal — A. Chatzigiovanis (Omonia Nicosia)",
+      "side": "away",
+      "type": "goal"
+    },
+    {
+      "id": "1591938:120:2:664:19349:Goal:Penalty",
+      "min": "120+2'",
+      "icon": "⚽",
+      "text": "Penalty goal — J. Oksanen (Kairat Almaty)",
+      "side": "home",
+      "type": "goal"
+    },
+    {
+      "id": "1591938:120:2:3402:30918:Goal:Missed Penalty",
+      "min": "120+2'",
+      "icon": "❌",
+      "text": "Missed penalty — J. Balkovec (Omonia Nicosia)",
+      "side": "away",
+      "type": "goal"
+    },
+    {
+      "id": "1591938:120:3:664:2074:Goal:Penalty",
+      "min": "120+3'",
+      "icon": "⚽",
+      "text": "Penalty goal — A. Martynovich (Kairat Almaty)",
+      "side": "home",
+      "type": "goal"
+    },
+    {
+      "id": "1591938:120:3:3402:388757:Goal:Penalty",
+      "min": "120+3'",
+      "icon": "⚽",
+      "text": "Penalty goal — P. Andreou (Omonia Nicosia)",
+      "side": "away",
+      "type": "goal"
+    },
+    {
+      "id": "1591938:120:4:664:345422:Goal:Missed Penalty",
+      "min": "120+4'",
+      "icon": "❌",
+      "text": "Missed penalty — O. Baybek (Kairat Almaty)",
+      "side": "home",
+      "type": "goal"
+    },
+    {
+      "id": "1591938:120:4:3402:343302:Goal:Penalty",
+      "min": "120+4'",
+      "icon": "⚽",
+      "text": "Penalty goal — A. Neofytou (Omonia Nicosia)",
+      "side": "away",
+      "type": "goal"
+    },
+    {
+      "id": "1591938:120:5:664:47067:Goal:Penalty",
+      "min": "120+5'",
+      "icon": "⚽",
+      "text": "Penalty goal — M. Gual (Kairat Almaty)",
+      "side": "home",
+      "type": "goal"
+    },
+    {
+      "id": "1591938:120:5:3402:15371:Goal:Penalty",
+      "min": "120+5'",
+      "icon": "⚽",
+      "text": "Penalty goal — I. Kousoulos (Omonia Nicosia)",
+      "side": "away",
+      "type": "goal"
+    },
+    {
+      "id": "1591938:120:6:664:490788:Goal:Penalty",
+      "min": "120+6'",
+      "icon": "⚽",
+      "text": "Penalty goal — A. Tuyakbaev (Kairat Almaty)",
+      "side": "home",
+      "type": "goal"
+    },
+    {
+      "id": "1591938:120:6:3402:561359:Goal:Penalty",
+      "min": "120+6'",
+      "icon": "⚽",
+      "text": "Penalty goal — A. Christou (Omonia Nicosia)",
+      "side": "away",
+      "type": "goal"
+    },
+    {
+      "id": "1591938:120:7:664:532067:Goal:Penalty",
+      "min": "120+7'",
+      "icon": "⚽",
+      "text": "Penalty goal — M. Birkurmanov (Kairat Almaty)",
+      "side": "home",
+      "type": "goal"
+    },
+    {
+      "id": "1591938:120:7:3402:15411:Goal:Missed Penalty",
+      "min": "120+7'",
+      "icon": "❌",
+      "text": "Missed penalty — N. Panagiotou (Omonia Nicosia)",
+      "side": "away",
+      "type": "goal"
+    }
+  ]
+}
