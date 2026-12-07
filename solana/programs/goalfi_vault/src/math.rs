@@ -299,6 +299,23 @@ pub fn parlay_slices(stake: u64, payout: u64, odds: &[u64], out: &mut [(u64, u64
     }
 }
 
+/// Total liability a parlay books across its legs: the sum of `parlay_slices` liability parts,
+/// with the same flooring. This is exactly what settlement carries and later releases.
+pub fn parlay_liability_total(stake: u64, payout: u64, odds: &[u64]) -> u64 {
+    let mut out = [(0u64, 0u64); 8];
+    parlay_slices(stake, payout, odds, &mut out[..odds.len()]);
+    out[..odds.len()].iter().map(|s| s.1).sum()
+}
+
+/// Betting closes this many seconds before kickoff.
+pub const CLOSE_BEFORE_KICKOFF: i64 = 60;
+
+/// `update_odds` kickoff rule: before betting closes the oracle may reschedule freely; after that
+/// kickoff can only move earlier (never reopening a closed market).
+pub fn kickoff_change_allowed(now: i64, current: i64, new_kickoff: i64) -> bool {
+    now < current - CLOSE_BEFORE_KICKOFF || new_kickoff <= current
+}
+
 // ───────────── netting rebate: risk-aware pricing ─────────────
 
 /// Largest rebate on the profit part of a payout: +1.50%.
@@ -358,6 +375,7 @@ pub fn book_single(matrix: &mut [i64; STATES], mask: u64, stake: u64, base_payou
 #[cfg(test)]
 mod tests {
     use super::*;
+    const MAX_TEST_LEGS: usize = 8;
 
     #[test]
     fn state_space() {
@@ -744,5 +762,35 @@ mod tests {
             }
         }
         assert!(rebated > 50, "test exercised the rebate path ({rebated})");
+    }
+
+    #[test]
+    fn parlay_liability_total_matches_slices() {
+        let mut r = Rng(0xBEEF);
+        for _ in 0..2_000 {
+            let n = r.range(2, 6) as usize;
+            let odds: Vec<u64> = (0..n).map(|_| r.range(1_010, 8_000)).collect();
+            let stake = r.range(10_000, 200 * USDC_UNIT);
+            let payout = payout_for(stake, combined_odds(&odds));
+            let mut sl = [(0u64, 0u64); MAX_TEST_LEGS];
+            parlay_slices(stake, payout, &odds, &mut sl[..n]);
+            let total = parlay_liability_total(stake, payout, &odds);
+            assert_eq!(total, sl[..n].iter().map(|x| x.1).sum::<u64>());
+            // flooring: never more than the ticket's true liability, at most n-1 units short
+            assert!(total <= payout - stake && payout - stake - total < n as u64);
+        }
+    }
+
+    #[test]
+    fn kickoff_is_frozen_once_betting_closes() {
+        let k = 1_000_000;
+        // before close: free to reschedule either way
+        assert!(kickoff_change_allowed(k - 3_600, k, k + 86_400));
+        assert!(kickoff_change_allowed(k - 3_600, k, k - 600));
+        // at / after close: only earlier (or unchanged), never later (which would reopen betting)
+        assert!(!kickoff_change_allowed(k - CLOSE_BEFORE_KICKOFF, k, k + 1));
+        assert!(!kickoff_change_allowed(k + 5_400, k, k + 7_200));
+        assert!(kickoff_change_allowed(k + 5_400, k, k));
+        assert!(kickoff_change_allowed(k - 30, k, k - 3_600));
     }
 }

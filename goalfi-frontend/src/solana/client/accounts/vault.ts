@@ -22,7 +22,14 @@ unclaimed: bigint;
 /** Sum of every open market's worst-case loss. */
 locked: bigint; 
 /** Platform Reserve ledger (lives in the same token account). */
-reserve: bigint; totalVolume: bigint; totalBets: bigint; settledMarkets: number; realizedPnl: bigint; reserveCovered: bigint; exitFees: bigint;  };
+reserve: bigint; totalVolume: bigint; totalBets: bigint; settledMarkets: number; realizedPnl: bigint; reserveCovered: bigint; exitFees: bigint; 
+/**
+ * Liability of open parlays whose leg markets are already final. A parlay's per-leg slice sits
+ * inside that match's `max_loss` while the match is open; when the match settles the slice moves
+ * here (still counted in `locked`) until the parlay itself resolves. Invariant:
+ * `locked == sum(open markets' max_loss) + parlay_carry`.
+ */
+parlayCarry: bigint;  };
 
 export type VaultArgs = { authority: Address | HasAddress; oracle: Address | HasAddress; usdcMint: Address | HasAddress; shareMint: Address | HasAddress; vaultToken: Address | HasAddress; bump: number; paused: boolean; faucetEnabled: boolean; 
 /** Share of house profit retained in the Platform Reserve (bps; 4000 = 40%). */
@@ -34,16 +41,23 @@ unclaimed: number | bigint;
 /** Sum of every open market's worst-case loss. */
 locked: number | bigint; 
 /** Platform Reserve ledger (lives in the same token account). */
-reserve: number | bigint; totalVolume: number | bigint; totalBets: number | bigint; settledMarkets: number; realizedPnl: number | bigint; reserveCovered: number | bigint; exitFees: number | bigint;  };
+reserve: number | bigint; totalVolume: number | bigint; totalBets: number | bigint; settledMarkets: number; realizedPnl: number | bigint; reserveCovered: number | bigint; exitFees: number | bigint; 
+/**
+ * Liability of open parlays whose leg markets are already final. A parlay's per-leg slice sits
+ * inside that match's `max_loss` while the match is open; when the match settles the slice moves
+ * here (still counted in `locked`) until the parlay itself resolves. Invariant:
+ * `locked == sum(open markets' max_loss) + parlay_carry`.
+ */
+parlayCarry: number | bigint;  };
 
 /** Gets the encoder for {@link VaultArgs} account data. */
 export function getVaultEncoder(): FixedSizeEncoder<VaultArgs> {
-    return transformEncoder(getStructEncoder([['discriminator', fixEncoderSize(getBytesEncoder(), 8)], ['authority', getAddressEncoder()], ['oracle', getAddressEncoder()], ['usdcMint', getAddressEncoder()], ['shareMint', getAddressEncoder()], ['vaultToken', getAddressEncoder()], ['bump', getU8Encoder()], ['paused', getBooleanEncoder()], ['faucetEnabled', getBooleanEncoder()], ['reserveShareBps', getU16Encoder()], ['maxOddsAge', getI64Encoder()], ['openStakes', getU64Encoder()], ['unclaimed', getU64Encoder()], ['locked', getU64Encoder()], ['reserve', getU64Encoder()], ['totalVolume', getU64Encoder()], ['totalBets', getU64Encoder()], ['settledMarkets', getU32Encoder()], ['realizedPnl', getI64Encoder()], ['reserveCovered', getU64Encoder()], ['exitFees', getU64Encoder()]]), (value) => ({ ...value, discriminator: VAULT_DISCRIMINATOR }));
+    return transformEncoder(getStructEncoder([['discriminator', fixEncoderSize(getBytesEncoder(), 8)], ['authority', getAddressEncoder()], ['oracle', getAddressEncoder()], ['usdcMint', getAddressEncoder()], ['shareMint', getAddressEncoder()], ['vaultToken', getAddressEncoder()], ['bump', getU8Encoder()], ['paused', getBooleanEncoder()], ['faucetEnabled', getBooleanEncoder()], ['reserveShareBps', getU16Encoder()], ['maxOddsAge', getI64Encoder()], ['openStakes', getU64Encoder()], ['unclaimed', getU64Encoder()], ['locked', getU64Encoder()], ['reserve', getU64Encoder()], ['totalVolume', getU64Encoder()], ['totalBets', getU64Encoder()], ['settledMarkets', getU32Encoder()], ['realizedPnl', getI64Encoder()], ['reserveCovered', getU64Encoder()], ['exitFees', getU64Encoder()], ['parlayCarry', getU64Encoder()]]), (value) => ({ ...value, discriminator: VAULT_DISCRIMINATOR }));
 }
 
 /** Gets the decoder for {@link Vault} account data. */
 export function getVaultDecoder(): FixedSizeDecoder<Vault> {
-    return getStructDecoder([['discriminator', fixDecoderSize(getBytesDecoder(), 8)], ['authority', getAddressDecoder()], ['oracle', getAddressDecoder()], ['usdcMint', getAddressDecoder()], ['shareMint', getAddressDecoder()], ['vaultToken', getAddressDecoder()], ['bump', getU8Decoder()], ['paused', getBooleanDecoder()], ['faucetEnabled', getBooleanDecoder()], ['reserveShareBps', getU16Decoder()], ['maxOddsAge', getI64Decoder()], ['openStakes', getU64Decoder()], ['unclaimed', getU64Decoder()], ['locked', getU64Decoder()], ['reserve', getU64Decoder()], ['totalVolume', getU64Decoder()], ['totalBets', getU64Decoder()], ['settledMarkets', getU32Decoder()], ['realizedPnl', getI64Decoder()], ['reserveCovered', getU64Decoder()], ['exitFees', getU64Decoder()]]);
+    return getStructDecoder([['discriminator', fixDecoderSize(getBytesDecoder(), 8)], ['authority', getAddressDecoder()], ['oracle', getAddressDecoder()], ['usdcMint', getAddressDecoder()], ['shareMint', getAddressDecoder()], ['vaultToken', getAddressDecoder()], ['bump', getU8Decoder()], ['paused', getBooleanDecoder()], ['faucetEnabled', getBooleanDecoder()], ['reserveShareBps', getU16Decoder()], ['maxOddsAge', getI64Decoder()], ['openStakes', getU64Decoder()], ['unclaimed', getU64Decoder()], ['locked', getU64Decoder()], ['reserve', getU64Decoder()], ['totalVolume', getU64Decoder()], ['totalBets', getU64Decoder()], ['settledMarkets', getU32Decoder()], ['realizedPnl', getI64Decoder()], ['reserveCovered', getU64Decoder()], ['exitFees', getU64Decoder()], ['parlayCarry', getU64Decoder()]]);
 }
 
 /** Gets the codec for {@link Vault} account data. */
@@ -96,5 +110,5 @@ export async function fetchAllMaybeVault(
 }
 
 export function getVaultSize(): number {
-  return 257;
+  return 265;
 }

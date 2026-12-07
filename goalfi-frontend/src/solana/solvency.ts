@@ -13,6 +13,9 @@
  *    slice (`parlay_slices` on the leg odds stored in the ticket). Matrices are never reduced when a
  *    market settles, so the identity holds for open and final markets alike.
  *  - `locked`, `open_stakes`, `unclaimed` as the program defines them (see each check's text).
+ *  - Each market's `parlay_liability` (sum of every parlay's liability slice on it) and the vault's
+ *    `parlay_carry`: the slices of OPEN parlays whose leg market is already final. Those stay locked
+ *    until the parlay resolves, so `locked = sum(open matches' worst case) + parlay_carry`.
  *
  * What is NOT checkable from accounts: the Platform Reserve ledger (`vault.reserve`) and realized
  * P&L are history-dependent counters; we take `reserve` as stated and check that the token balance
@@ -80,6 +83,8 @@ export interface Recomputed {
   singleCount: Map<string, number>;
   parlayStake: Map<string, bigint>;
   parlayLegCount: Map<string, number>;
+  /** Σ parlay liability slices booked on each market (mirrors `Market.parlay_liability`) */
+  parlayLiability: Map<string, bigint>;
   missing: Map<string, string[]>;
 }
 
@@ -92,6 +97,7 @@ export function recomputeFromBets(markets: SolvencyInput["markets"], bets: Solve
     singleCount: new Map(),
     parlayStake: new Map(),
     parlayLegCount: new Map(),
+    parlayLiability: new Map(),
     missing: new Map(),
   };
   for (const m of markets) {
@@ -101,6 +107,7 @@ export function recomputeFromBets(markets: SolvencyInput["markets"], bets: Solve
     r.singleCount.set(m.address, 0);
     r.parlayStake.set(m.address, 0n);
     r.parlayLegCount.set(m.address, 0);
+    r.parlayLiability.set(m.address, 0n);
   }
   const masks = new Map<string, boolean[]>();
   const mask = (t: number, s: number, l: number) => {
@@ -137,6 +144,7 @@ export function recomputeFromBets(markets: SolvencyInput["markets"], bets: Solve
         const k = String(l.market);
         if (!apply(k, l.marketType, l.selection, l.line, slices[i].stake, slices[i].liability)) return miss(k, ba);
         r.parlayStake.set(k, r.parlayStake.get(k)! + b.stake);
+        r.parlayLiability.set(k, r.parlayLiability.get(k)! + slices[i].liability);
         r.parlayLegCount.set(k, r.parlayLegCount.get(k)! + 1);
       });
     }
@@ -197,14 +205,15 @@ export function verifySolvency(input: SolvencyInput): SolvencyReport {
       m.totalStake === rc.singleStake.get(address) &&
       sSlots === m.totalStake &&
       m.parlayStake === rc.parlayStake.get(address) &&
+      m.parlayLiability === rc.parlayLiability.get(address) &&
       m.betCount === rc.singleCount.get(address)! + rc.parlayLegCount.get(address)!;
     add({
       id: `market.${address}.aggregates`,
       group: g,
       label: `${tag}: stake and bet counters match the tickets`,
-      explain: "Total single stakes, parlay stakes and the bet counter on the market equal what the individual Bet accounts add up to (and the per-selection slot totals equal total stake).",
-      expected: `${usdcStr(rc.singleStake.get(address)!)} singles · ${usdcStr(rc.parlayStake.get(address)!)} parlay · ${rc.singleCount.get(address)! + rc.parlayLegCount.get(address)!} bets`,
-      actual: `${usdcStr(m.totalStake)} singles · ${usdcStr(m.parlayStake)} parlay · ${m.betCount} bets`,
+      explain: "Total single stakes, parlay stakes, the parlay liability booked here and the bet counter on the market equal what the individual Bet accounts add up to (and the per-selection slot totals equal total stake).",
+      expected: `${usdcStr(rc.singleStake.get(address)!)} singles · ${usdcStr(rc.parlayStake.get(address)!)} parlay (${usdcStr(rc.parlayLiability.get(address)!)} liability) · ${rc.singleCount.get(address)! + rc.parlayLegCount.get(address)!} bets`,
+      actual: `${usdcStr(m.totalStake)} singles · ${usdcStr(m.parlayStake)} parlay (${usdcStr(m.parlayLiability)} liability) · ${m.betCount} bets`,
       pass: aggOk,
     });
 
@@ -242,10 +251,35 @@ export function verifySolvency(input: SolvencyInput): SolvencyReport {
     dangling === 0,
   );
 
+  // Parlay carry: an open parlay's liability slice on a leg whose match is already final stays locked.
+  const statusOf = new Map(markets.map((m) => [m.address, m.data.status]));
+  let expCarry = 0n;
+  let carriedStake = 0n;
+  for (const { data: b } of bets) {
+    if (b.kind !== 1 || b.status !== BET_OPEN) continue;
+    const legs = b.legs.slice(0, b.legCount);
+    const slices = parlaySlices(b.stake, b.payout, legs.map((l) => BigInt(l.odds)));
+    legs.forEach((l, i) => {
+      const st = statusOf.get(String(l.market));
+      if (st !== undefined && st > STATUS_OPEN_MAX) {
+        expCarry += slices[i].liability;
+        carriedStake += slices[i].stake;
+      }
+    });
+  }
+  book(
+    "parlayCarry",
+    "Open parlays keep their liability locked after a leg's match settles",
+    "When a match settles, the liability slices of parlays still waiting on other legs stay locked (`parlay_carry`) until the parlay resolves, so freed capacity can never be reused against a live parlay. Rebuilt from the open parlay tickets and their legs' market status.",
+    exact(expCarry),
+    exact(vault.parlayCarry),
+    vault.parlayCarry === expCarry,
+  );
+  expectedLocked += expCarry;
   book(
     "locked",
-    "Locked capital equals the sum of every open match's worst case",
-    "The vault's `locked` counter (capital reserved against losses) equals the worst-case loss of each open match, recomputed from the bets themselves.",
+    "Locked capital equals every open match's worst case plus carried parlay liability",
+    "The vault's `locked` counter (capital reserved against losses) equals the worst-case loss of each open match, recomputed from the bets themselves, plus the parlay liability carried from matches that already settled.",
     exact(expectedLocked),
     exact(vault.locked),
     vault.locked === expectedLocked,
@@ -308,11 +342,11 @@ export function verifySolvency(input: SolvencyInput): SolvencyReport {
     usdcStr(balance),
     balance >= owed,
   );
-  const worstTotal = worstPayouts + expUnclaimed;
+  const worstTotal = worstPayouts + expCarry + carriedStake + expUnclaimed;
   book(
     "worstCase",
     "Even if every match ends at its worst score, the vault can pay",
-    "Total cash that would leave the vault if every open match settled at the outcome that hurts the house most (all stakes returned or won, plus each match's worst-case loss), plus winnings already owed, stays below the vault balance.",
+    "Total cash that would leave the vault if every open match settled at the outcome that hurts the house most (all stakes returned or won, plus each match's worst-case loss), every open parlay's carried legs won, plus winnings already owed, stays below the vault balance.",
     `≤ ${usdcStr(balance)}`,
     usdcStr(worstTotal),
     worstTotal <= balance,

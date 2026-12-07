@@ -19,7 +19,7 @@ const zeroLeg = legOf("11111111111111111111111111111111", 0n, 0, 0, 0, 0);
 function market(matchId: bigint): Market {
   return {
     matchId, kickoff: BigInt(KICKOFF), status: 0, homeScore: 0, awayScore: 0, bump: 0, betCount: 0, oddsUpdatedAt: BigInt(NOW),
-    totalStake: 0n, parlayStake: 0n, maxLoss: 0n, housePnl: 0n, matrix: new Array<bigint>(STATES).fill(0n),
+    totalStake: 0n, parlayStake: 0n, parlayLiability: 0n, maxLoss: 0n, housePnl: 0n, matrix: new Array<bigint>(STATES).fill(0n),
     slots: Array.from({ length: 18 }, () => ({ ...emptySlot })),
   } as unknown as Market;
 }
@@ -48,6 +48,7 @@ function parlay(legs: { mk: Market; addr: string; t: number; sel: number; line: 
     l.mk.matrix = applyToMatrix(l.mk.matrix, winMask(l.t, l.sel, l.line), sl[i].stake, sl[i].liability);
     l.mk.maxLoss = maxLoss(l.mk.matrix);
     l.mk.parlayStake += stake;
+    l.mk.parlayLiability += sl[i].liability;
     l.mk.betCount += 1;
   });
   return {
@@ -70,7 +71,7 @@ function book(): SolvencyInput {
   const openStakes = 100n * U + 40n * U + 60n * U + 10n * U;
   const reserve = 500n * U;
   const equity = 10_000n * U;
-  const vault = { openStakes, unclaimed: 0n, locked, reserve, reserveShareBps: 4000 } as unknown as Vault;
+  const vault = { openStakes, unclaimed: 0n, locked, reserve, reserveShareBps: 4000, parlayCarry: 0n } as unknown as Vault;
   return {
     vault,
     balance: openStakes + reserve + equity,
@@ -88,8 +89,8 @@ describe("verifySolvency", () => {
     const r = verifySolvency(book());
     expect(r.checks.filter((c) => !c.pass).map((c) => c.id)).toEqual([]);
     expect(r.ok).toBe(true);
-    // 2 markets x (maxLoss, matrix, aggregates, redLine) + 8 book checks
-    expect(r.total).toBe(2 * 4 + 8);
+    // 2 markets x (maxLoss, matrix, aggregates, redLine) + 9 book checks
+    expect(r.total).toBe(2 * 4 + 9);
   });
 
   it("detects a tampered matrix cell and the stored max loss that no longer follows", () => {
@@ -157,7 +158,7 @@ describe("verifySolvency", () => {
     A.awayScore = 0;
     A.maxLoss = 0n;
     const equity = 1_000n * U;
-    const vault = { openStakes: 0n, unclaimed: win.payout, locked: 0n, reserve: 0n } as unknown as Vault;
+    const vault = { openStakes: 0n, unclaimed: win.payout, locked: 0n, reserve: 0n, parlayCarry: 0n } as unknown as Vault;
     const i: SolvencyInput = {
       vault, balance: win.payout + equity, shareSupply: 1_000n * U,
       markets: [{ address: "A", data: A }],
@@ -179,7 +180,7 @@ describe("verifySolvency", () => {
     const b = single(A, "A", MARKET_1X2, 0, 0, 2000, 100n * U);
     A.status = 3;
     A.maxLoss = 0n;
-    const vault = { openStakes: 0n, unclaimed: b.stake, locked: 0n, reserve: 0n } as unknown as Vault;
+    const vault = { openStakes: 0n, unclaimed: b.stake, locked: 0n, reserve: 0n, parlayCarry: 0n } as unknown as Vault;
     const r = verifySolvency({ vault, balance: b.stake + 50n * U, shareSupply: 50n * U, markets: [{ address: "A", data: A }], bets: [{ address: "b", data: b }], nowSec: NOW });
     expect(r.ok).toBe(true);
   });
@@ -198,5 +199,31 @@ describe("verifySolvency", () => {
     const i = book();
     i.balance = i.vault.openStakes + i.vault.reserve; // equity 0, shares outstanding
     expect(get(verifySolvency(i), "book.nav").pass).toBe(false);
+  });
+
+  it("a settled leg keeps an open parlay's liability locked (parlay carry)", () => {
+    const i = book();
+    const [A, B] = i.markets.map((m) => m.data);
+    const p = i.bets[3].data;
+    const sl = parlaySlices(p.stake, p.payout, p.legs.slice(0, 2).map((l) => BigInt(l.odds)));
+    // B settles 3-0 (over 2.5 wins): its single goes to unclaimed, the parlay stays open on A
+    B.status = 2;
+    B.homeScore = 3;
+    B.awayScore = 0;
+    B.maxLoss = 0n;
+    const b3 = i.bets[2].data;
+    const carry = sl[1].liability;
+    i.vault = { ...i.vault, openStakes: i.vault.openStakes - b3.stake, unclaimed: b3.payout, locked: A.maxLoss + carry, parlayCarry: carry };
+    i.balance += 0n;
+    const r = verifySolvency(i);
+    expect(r.checks.filter((c) => !c.pass).map((c) => c.id)).toEqual([]);
+    expect(get(r, "book.parlayCarry").expected).toContain(String(carry));
+    // the pre-fix behaviour (B's parlay slice released at settlement) is caught
+    const old = verifySolvency({ ...i, vault: { ...i.vault, locked: A.maxLoss, parlayCarry: 0n } as Vault });
+    expect(get(old, "book.parlayCarry").pass).toBe(false);
+    expect(get(old, "book.locked").pass).toBe(false);
+    // a market whose stored parlay liability disagrees with the tickets fails its aggregates check
+    A.parlayLiability += 1n;
+    expect(get(verifySolvency(i), "market.A.aggregates").pass).toBe(false);
   });
 });

@@ -12,18 +12,22 @@ export const PARLAY_PLACED_EVENT_DISCRIMINATOR: ReadonlyUint8Array = new Uint8Ar
 
 export function getParlayPlacedEventDiscriminatorBytes(): ReadonlyUint8Array { return fixEncoderSize(getBytesEncoder(), 8).encode(PARLAY_PLACED_EVENT_DISCRIMINATOR); }
 
-export type ParlayPlacedEvent = { user: Address; bet: Address; legs: number; stake: bigint; combinedOdds: bigint;  };
+export type ParlayPlacedEvent = { user: Address; bet: Address; legs: number; stake: bigint; combinedOdds: bigint; payout: bigint; 
+/** Sum over legs of each match's worst-case loss before / after, and the tightest leg's red line. */
+maxLossBefore: bigint; maxLossAfter: bigint; redLine: bigint;  };
 
-export type ParlayPlacedEventArgs = { user: Address | HasAddress; bet: Address | HasAddress; legs: number; stake: number | bigint; combinedOdds: number | bigint;  };
+export type ParlayPlacedEventArgs = { user: Address | HasAddress; bet: Address | HasAddress; legs: number; stake: number | bigint; combinedOdds: number | bigint; payout: number | bigint; 
+/** Sum over legs of each match's worst-case loss before / after, and the tightest leg's red line. */
+maxLossBefore: number | bigint; maxLossAfter: number | bigint; redLine: number | bigint;  };
 
 /** Gets the encoder for {@link ParlayPlacedEventArgs} event data. */
 export function getParlayPlacedEventEncoder(): FixedSizeEncoder<ParlayPlacedEventArgs> {
-    return getHiddenPrefixEncoder(getStructEncoder([['user', getAddressEncoder()], ['bet', getAddressEncoder()], ['legs', getU8Encoder()], ['stake', getU64Encoder()], ['combinedOdds', getU64Encoder()]]), [getConstantEncoder(PARLAY_PLACED_EVENT_DISCRIMINATOR)]);
+    return getHiddenPrefixEncoder(getStructEncoder([['user', getAddressEncoder()], ['bet', getAddressEncoder()], ['legs', getU8Encoder()], ['stake', getU64Encoder()], ['combinedOdds', getU64Encoder()], ['payout', getU64Encoder()], ['maxLossBefore', getU64Encoder()], ['maxLossAfter', getU64Encoder()], ['redLine', getU64Encoder()]]), [getConstantEncoder(PARLAY_PLACED_EVENT_DISCRIMINATOR)]);
 }
 
 /** Gets the decoder for {@link ParlayPlacedEvent} event data. */
 export function getParlayPlacedEventDecoder(): FixedSizeDecoder<ParlayPlacedEvent> {
-    return getHiddenPrefixDecoder(getStructDecoder([['user', getAddressDecoder()], ['bet', getAddressDecoder()], ['legs', getU8Decoder()], ['stake', getU64Decoder()], ['combinedOdds', getU64Decoder()]]), [getConstantDecoder(PARLAY_PLACED_EVENT_DISCRIMINATOR)]);
+    return getHiddenPrefixDecoder(getStructDecoder([['user', getAddressDecoder()], ['bet', getAddressDecoder()], ['legs', getU8Decoder()], ['stake', getU64Decoder()], ['combinedOdds', getU64Decoder()], ['payout', getU64Decoder()], ['maxLossBefore', getU64Decoder()], ['maxLossAfter', getU64Decoder()], ['redLine', getU64Decoder()]]), [getConstantDecoder(PARLAY_PLACED_EVENT_DISCRIMINATOR)]);
 }
 
 /** Gets the codec for {@link ParlayPlacedEvent} event data. */
