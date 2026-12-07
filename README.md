@@ -16,6 +16,22 @@ Built for the Solana *Perps and Prediction Markets* hackathon.
 | App (the production GoalFi frontend, moved to Solana) | `goalfi-frontend/` |
 | Data source | the live GoalFi data API, `https://dev.goalfi.io/matches/api/v1` |
 
+## Risk Engine Live (hackathon)
+
+The hackathon flagship makes the on-chain risk book visible. Full write-up: [docs/hackathon/SUBMISSION.md](docs/hackathon/SUBMISSION.md) · demo script: [DEMO_SCRIPT.md](DEMO_SCRIPT.md) · live demo URL: TBD.
+
+- **Risk Room** (`/risk`): the house's 39-state exposure matrix per match, read live from on-chain accounts, with the red line (TVL × α × λ), capital freed by netting (real data), a labelled what-if settlement through the loss waterfall (simulation), and a bet tape.
+- **Bet-slip risk preview**: before you sign, see how your bet moves the house's worst case and whether the program will accept it (same math as the program, tested).
+- **Flow bot** (labelled "Simulated flow"): small bots place real test-USDC bets so the book is alive. See [solana/keeper/README.md](solana/keeper/README.md).
+
+![Risk Room: live 39-state matrix, red line, what-if waterfall, capital efficiency](docs/hackathon/screenshots/after/risk-desktop.png)
+
+| Risk preview in the bet slip | Refused before signing |
+|---|---|
+| ![Bet-slip risk preview: matrix now vs after, worst case, red line gauge](docs/hackathon/screenshots/after/e2e-03-preview-desktop.png) | ![Preview shows RedLineExceeded 6014 and the largest accepted stake](docs/hackathon/screenshots/after/e2e-08-refused-desktop.png) |
+
+Screenshots are from localnet with test USDC.
+
 ---
 
 ## 1. Real data, many sources
@@ -106,6 +122,17 @@ read for their logic; none of their code is used or modified here.
 
 ## 4. What was built during the hackathon
 
+**Risk Engine Live (this branch, `hackathon/risk-engine-live`):**
+
+- The Risk Room page (`goalfi-frontend/src/pages/RiskRoom.tsx`, `src/components/risk/`, `src/hooks/useRiskBook.ts`).
+- The bet-slip risk preview (`src/components/solana/RiskPreviewPanel.tsx`, `src/hooks/useRiskPreview.ts`) with a tested TypeScript mirror of the program's risk math (`src/solana/risk.ts`, `risk.test.ts`), and a fix for the away-handicap line sent to the program.
+- The labelled flow bot (`solana/keeper/flowbot.ts`) and a deployable keeper: env config, `/health`, rate-limited gas station, CORS.
+- Hackathon docs: `docs/hackathon/` (submission, demo script, plan, research, frontend audit, screenshots).
+
+*Base work (the Anchor program, SDK, first keeper, Solana frontend and Vault page, listed below) comes from the first commits in this repository; see the submission doc for how we separate base from additions.*
+
+**Base:**
+
 - The Anchor program: vault, LP shares, faucet, markets with price boards, singles, parlays,
   settlement, void, claim, the full risk math, 9 unit tests and 20 typed errors.
 - A Codama-generated TypeScript client plus an SDK (`goalfi-frontend/src/solana/`) built on
@@ -150,6 +177,10 @@ cd ../goalfi-frontend && bun install && bun run dev    # http://127.0.0.1:8080
 Keypairs go in `solana/.keys/` (gitignored): `deployer.json`, `oracle.json`, `program.json` and
 `usdc-mint-localnet.json`.
 
+Flow bot (labelled simulated flow, optional): `FLOW_BOT=1 bun keeper/keeper.ts`, or `bun keeper/flowbot.ts` on its own.
+Keeper env vars, `/health`, gas-station limits and the flow bot settings are in [solana/keeper/README.md](solana/keeper/README.md).
+Risk Room: open `http://127.0.0.1:8080/risk` once the keeper and (optionally) the flow bot have run for a few minutes.
+
 In the app, open **Vault** → *Connect* → **Play instantly (Demo Wallet)** → *Get 1,000 test
 USDC* → **Match** → pick a price → *Sign & Place Bet*.
 
@@ -179,4 +210,8 @@ solana/
 goalfi-frontend/
   src/solana/        client/ (Codama), sdk.ts, risk.ts, wallet.ts, quotes.ts, deployment.json
   src/pages/Vault.tsx, src/components/solana/   House Pool, risk heatmaps, data-source probes
+  src/pages/RiskRoom.tsx, src/components/risk/  Risk Room (hackathon)
+  src/hooks/useRiskBook.ts, useRiskPreview.ts   live risk book + bet-slip preview
+solana/keeper/flowbot.ts                        labelled flow bot (see solana/keeper/README.md)
+docs/hackathon/                                 submission, demo script, plan, screenshots
 ```

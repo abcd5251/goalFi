@@ -1,21 +1,49 @@
-# Demo video script (about 3 minutes)
+# Demo video script (3:00 max)
 
-**Before recording:**
-- Run the validator, `setup.ts` and the keeper. Leave the keeper running so its log can be
-  shown in a split terminal.
-- Open the app in a phone-sized browser window.
-- Start with the Demo Wallet disconnected.
+Flagship: **Risk Engine Live**. Open on the Risk Room, within 10 seconds.
 
-| # | Time | On screen | Say |
-|---|---|---|---|
-| 1 | 0:00 | **Match** tab, tomorrow's fixtures | "GoalFi is a football prediction market. Every fixture, price and stat here is live from our data platform: API-Football, Pinnacle, Betfair, OpenAI, weather, highlights and ten newsrooms." |
-| 2 | 0:20 | Open a match → **Analysis** (5D radar + AI summary) → **Market** | "Prices are Pinnacle de-vigged, re-vigged with our edge and capped at the Betfair lay. A keeper pushes them to an on-chain price board for every match." |
-| 3 | 0:40 | Keeper terminal: `update odds x3 …`, `21 price boards pushed` | "That's the oracle: 21 real matches priced on Solana right now." |
-| 4 | 0:50 | *Connect* → **Demo Wallet** → *Get 1,000 test USDC* | "No install needed. A burner wallet, sponsored gas and a test-USDC faucet get you in within ten seconds." |
-| 5 | 1:05 | Pick Home Win → stake 50 → *Sign & Place Bet* → **Bet Placed** | "One transaction prices the bet from the on-chain board, books it into this match's 39-state exposure matrix, checks the red line and moves the USDC. The ticket ID is the bet's account address." |
-| 6 | 1:25 | **Vault** → risk engine row for that match → *show matrix* heatmap | "This is the house's P&L in all 39 score states for the match: the risk engine from our production book, now running as program code." |
-| 7 | 1:45 | Place the opposite side (Away) → worst case drops | "Opposite flow nets out, so the worst case falls. That's why the same TVL can carry far more volume than a naive pool." |
-| 8 | 2:00 | Terminal: `bun scripts/demo.ts` → *refused with program error 6014* | "A bet that would push the match past TVL × α × λ(time to kick-off) is refused on-chain. Risk-reducing bets are always accepted." |
-| 9 | 2:15 | Build a 3-leg parlay → *Confirm Parlay* → Profile shows it | "Parlay liability is sliced across each leg's matrix, and every leg's red line is checked in the same instruction." |
-| 10 | 2:30 | **Vault** health tiles, loss waterfall, LP panel (deposit, then withdraw showing the fee) | "LPs earn the edge. Losses hit a 3% first-loss band, then the Platform Reserve with its water-level tiers, then LPs pro rata. Instant exits pay a utilisation-priced fee to the LPs who stay." |
-| 11 | 2:50 | `demo.ts` tail: settlement + auto payout, *ALL GOOD* | "Settlement uses regular-time results and pays out automatically. A real book, a real risk engine and real data, all on Solana." |
+## Setup before recording
+
+Localnet commands (from the README, "Run it locally"):
+
+```bash
+cd solana
+solana-test-validator --reset --bpf-program GLfsKMYvcZy2bDsSJFJeaBRSGqa3Q8YhYAcC9LuxmRem target/deploy/goalfi_vault.so
+# new terminal
+solana airdrop 100 $(solana-keygen pubkey .keys/deployer.json) -u localhost
+bun scripts/setup.ts
+FLOW_BOT=1 bun keeper/keeper.ts      # oracle + gas station :8790 + labelled flow bot (see solana/keeper/README.md)
+cd ../goalfi-frontend && bun run dev # http://127.0.0.1:8080/risk
+```
+
+Checklist:
+- Let the flow bot run for 3 to 5 minutes first so the Risk Room already has several open matches and bets on the tape.
+- Browser at desktop width (about 1440 px), `/risk` open. One tab, one second window sized like a phone for the bet slip (or the same window, `/match`).
+- Demo Wallet already connected and funded (Vault, then *Get 1,000 test USDC*), so no wallet setup eats the clock.
+- Pick the demo match in advance: one with an existing bet or two, so it has a visible worst-case cell. Know which side nets it (the "hedge" bet) and a stake large enough to be refused (the slip shows "Largest stake accepted now").
+- If recording on devnet, the badge says DEVNET; on localnet it says SOLANA LOCALNET. Say which one it is.
+- Keep the keeper terminal out of frame except when noted.
+
+## Script
+
+| Time | On screen | Say |
+|---|---|---|
+| 0:00 | **Risk Room** (`/risk`), full screen: KPI row, market rail, the 6x6 + tails score grid, red-line bar, "polling" live badge. Cursor rests on the grid. | "This is a sportsbook's risk book, and it is public. Every cell is the house's profit or loss if the match ends with that score, read straight from a Solana account. Red is what the house pays, green is what it keeps. Live." |
+| 0:10 | Point at the worst-case cell (outlined), then the red line bar: "Worst case -$X, red line $Y". | "The worst cell is the most the house can lose on this match. The orange line is the limit the program enforces: pool size times a risk factor times time to kick-off. The program refuses any bet that crosses it." |
+| 0:25 | Flow-bot bet lands: tape updates and cells flash. Point at the "Simulated flow" label on the tape. | "These small bets come from a labelled bot with test USDC, so the book is alive. They are real transactions, not an animation." |
+| 0:35 | Click Match, pick Home Win, stake 50. Show the **Risk Preview** in the bet slip: NOW grid, AFTER YOUR BET grid, worst case before to after, verdict chip. | "Before I sign, the slip shows how my bet changes the house's book: the 39 states now, the 39 states after, the worst case, and whether the program will accept it. Same math as the program, tested against it." |
+| 0:55 | *Sign & Place Bet*. Receipt, then "view in Risk Room" link. | "One transaction: price from the on-chain board, risk check, book update and USDC transfer. Atomic." |
+| 1:10 | Risk Room, same match: changed cells animate; worst case moves; tape shows the new bet with explorer link. | "There is my bet on the tape, and the matrix moved. No refresh, no admin panel. The book is the chain." |
+| 1:25 | Back to the slip, pick the opposite side (Away). Chip: "Reduces house risk, always accepted". Worst case goes down. Place it. | "Now I bet the other side. The house's worst case goes down, so the program always accepts it. Opposite flow nets out inside the matrix." |
+| 1:45 | Risk Room: capital efficiency panel ("capital freed by netting", gross liability vs locked after netting). | "This is real data from the book: if every open bet had to be reserved separately, the pool would lock the gross liability. Netting locks only the sum of each match's worst case. That is the capital LPs do not have to tie up." |
+| 2:00 | New slip, big stake on the loaded side. Red chip: "Will be refused on-chain (RedLineExceeded 6014)", "Largest stake accepted now: X", tap *Use X*. | "A bet that would push the worst case past the red line is refused before I even sign. The slip tells me the largest stake the book accepts, and one tap fills it in." |
+| 2:15 | Risk Room, click a score cell: **What if it ends...** panel: house P&L and loss waterfall (LP first loss, Platform Reserve, remaining LPs). Point at the "Simulation on live state" tag. | "Click any score to see what the house would make or lose, and how the loss would be absorbed: first the LPs' first-loss band, then the reserve, then LPs pro rata. This is a labelled simulation over live state." |
+| 2:35 | **Vault** (LP view): TVL, NAV, utilisation, deposit then withdraw showing the utilisation-priced exit fee. | "LPs are the bank. They earn the margin, their downside is bounded by the red line and the waterfall, and capital backing open bets cannot walk out. They can check all of it on-chain, per match, any time." |
+| 2:50 | Return to Risk Room, wide shot. | "GoalFi: the sportsbook whose risk book you can watch, check and trust. Built on Solana because the risk check and the money move in the same instruction. Risk Engine Live." |
+
+## Notes
+
+- Total is 3:00. If a step runs long, cut the capital efficiency step (1:45) first, never the refused bet.
+- Do not claim users, volume or partners. Everything shown is test USDC with a labelled bot.
+- Backup if the chain is down: the Risk Room shows an offline state. Restart validator and keeper before recording; do not record on a stale state.
+- Deployment URL: TBD (set when deployed; likely Vercel + devnet).
