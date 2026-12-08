@@ -22,7 +22,7 @@ const [state, markets, bets, slot] = await Promise.all([
   rpc.getSlot({ commitment: "confirmed" }).send(),
 ]);
 if (!state) {
-  console.error(`No GoalFi vault found at ${rpcUrl} (program ${sdk.PROGRAM_ID}).`);
+  console.error(`No GoalFi vault found at ${new URL(rpcUrl).host} (program ${sdk.PROGRAM_ID}).`);
   process.exit(2);
 }
 
@@ -40,7 +40,7 @@ const Y = process.stdout.isTTY ? "\x1b[33m" : "";
 const D = process.stdout.isTTY ? "\x1b[2m" : "";
 const X = process.stdout.isTTY ? "\x1b[0m" : "";
 
-console.log(`GoalFi Proof of Solvency · ${rpcUrl} · slot ${slot} · program ${sdk.PROGRAM_ID}`);
+console.log(`GoalFi Proof of Solvency · ${new URL(rpcUrl).host} · slot ${slot} · program ${sdk.PROGRAM_ID}`);
 console.log(
   `${report.accounts} accounts read: ${markets.length} markets, ${bets.length} bets · vault ${usdcStr(state.balance)} · TVL ${usdcStr(state.tvl)} · locked ${usdcStr(state.vault.locked)}\n`,
 );

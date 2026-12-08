@@ -22,6 +22,10 @@ import * as sdk from "../../goalfi-frontend/src/solana/sdk";
 const INTERVAL = Number(process.env.KEEPER_INTERVAL ?? 60) * 1000;
 const DAYS_AHEAD = Number(process.env.KEEPER_DAYS ?? 3);
 const MAX_LINES = 3;
+// Keep the book small (e.g. a hackathon demo on a rate-limited RPC): only the N soonest upcoming fixtures get
+// a market. Markets already on-chain keep being priced (their rent is paid). KEEPER_MATCHES=id,id pins fixtures.
+const MAX_MATCHES = Number(process.env.KEEPER_MAX_MATCHES ?? 0);
+const PINNED = new Set((process.env.KEEPER_MATCHES ?? "").split(",").map((s) => s.trim()).filter(Boolean));
 // Same as the backend (match-anomaly.constants): only CANC voids at once, the rest after 24h.
 const VOID_STATUSES = new Set(["CANC"]);
 const VOID_AFTER_24H = new Set(["PST", "SUSP", "INT", "ABD", "AWD", "WO"]);
@@ -116,14 +120,23 @@ async function syncPrices() {
   const now = Math.floor(Date.now() / 1000);
   const days = Array.from({ length: DAYS_AHEAD }, (_, i) => new Date(Date.now() + i * 86_400_000).toISOString().slice(0, 10));
   const lists = await Promise.all(days.map((d) => api<{ matches: ApiMatch[] }>(`/matches?date=${d}&timezone=UTC`).catch(() => ({ matches: [] }))));
-  const upcoming = lists.flatMap((l) => l.matches).filter((m) => m.status?.short === "NS" && m.timestamp > now + 120 && toPrices(m).length > 0);
+  const listed = lists.flatMap((l) => l.matches).filter((m) => m.status?.short === "NS" && m.timestamp > now + 120 && toPrices(m).length > 0);
+  // one getProgramAccounts per cycle instead of one getAccountInfo per fixture
+  const onchain = new Map((await sdk.fetchAllMarkets(rpc)).map((x) => [x.data.matchId, x.data]));
+  let upcoming = listed;
+  if (PINNED.size || MAX_MATCHES > 0) {
+    const byKickoff = [...listed].sort((a, b) => a.timestamp - b.timestamp);
+    const keep = byKickoff.filter((m) => onchain.has(BigInt(m.id)) || PINNED.has(String(m.id)));
+    const room = Math.max(0, MAX_MATCHES - keep.length);
+    upcoming = [...keep, ...byKickoff.filter((m) => !keep.includes(m)).slice(0, room)];
+  }
 
   let created = 0;
   let priced = 0;
   const batch: Instruction[] = [];
   for (const m of upcoming) {
     const matchId = BigInt(m.id);
-    const market = await sdk.fetchMarket(rpc, matchId);
+    const market = onchain.get(matchId);
     if (market && market.status >= 2) continue;
     if (!market) {
       await send([await sdk.getCreateMarketInstructionAsync({ oracle, matchId, kickoff: BigInt(m.timestamp) })], `create market ${m.id} ${m.homeTeam} v ${m.awayTeam}`);
@@ -309,7 +322,7 @@ function startServer() {
 }
 
 const [cmd, ...args] = process.argv.slice(2);
-log(`GoalFi keeper on ${CLUSTER} (${RPC_URL}) · oracle ${oracle.address} · API ${GOALFI_API}`);
+log(`GoalFi keeper on ${CLUSTER} (${new URL(RPC_URL).host}) · oracle ${oracle.address} · API ${GOALFI_API}`);
 if (cmd === "settle") {
   await settle(BigInt(args[0]), Number(args[1]), Number(args[2]));
   await crankPayouts();

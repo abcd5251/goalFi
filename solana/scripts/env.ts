@@ -8,10 +8,17 @@ export const ROOT = new URL("..", import.meta.url).pathname;
 export const FRONTEND_SOLANA = new URL("../../goalfi-frontend/src/solana/", import.meta.url).pathname;
 
 export const CLUSTER = (process.env.CLUSTER ?? "localnet") as "localnet" | "devnet";
+// A QuickNode endpoint can be given as QUICK_NODE_BASE_URL + QUICK_NODE_AUTH_TOKEN (solana/.env, gitignored;
+// Bun loads it automatically). It is used for devnet unless RPC_URL is set, and never written to deployment.json.
+const QUICK_NODE =
+  process.env.QUICK_NODE_BASE_URL && process.env.QUICK_NODE_AUTH_TOKEN
+    ? `${process.env.QUICK_NODE_BASE_URL.replace(/\/+$/, "")}/${process.env.QUICK_NODE_AUTH_TOKEN.replace(/^\/+|\/+$/g, "")}/`
+    : undefined;
+const DEVNET_RPC = CLUSTER === "devnet" ? QUICK_NODE : undefined;
 export const RPC_URL =
-  process.env.RPC_URL ?? (CLUSTER === "devnet" ? "https://api.devnet.solana.com" : "http://127.0.0.1:8899");
+  process.env.RPC_URL ?? DEVNET_RPC ?? (CLUSTER === "devnet" ? "https://api.devnet.solana.com" : "http://127.0.0.1:8899");
 export const WS_URL =
-  process.env.WS_URL ?? (CLUSTER === "devnet" ? "wss://api.devnet.solana.com" : "ws://127.0.0.1:8900");
+  process.env.WS_URL ?? DEVNET_RPC?.replace(/^http/, "ws") ?? (CLUSTER === "devnet" ? "wss://api.devnet.solana.com" : "ws://127.0.0.1:8900");
 export const GOALFI_API = process.env.GOALFI_API ?? "https://dev.goalfi.io/matches/api/v1";
 
 /** Parse a secret key given as a JSON byte array ("[1,2,...]") or base58 (64-byte keypair). */
