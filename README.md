@@ -18,7 +18,7 @@ Built for the Solana *Perps and Prediction Markets* hackathon.
 
 ## Risk Engine Live (hackathon)
 
-The hackathon flagship makes the on-chain risk book visible. Full write-up: [docs/hackathon/SUBMISSION.md](docs/hackathon/SUBMISSION.md) · demo script: [DEMO_SCRIPT.md](DEMO_SCRIPT.md) · live demo URL: TBD.
+The hackathon flagship makes the on-chain risk book visible. Full write-up: [docs/hackathon/SUBMISSION.md](docs/hackathon/SUBMISSION.md) · demo script: [DEMO_SCRIPT.md](DEMO_SCRIPT.md) · live demo: https://goalfi.fulinlabs.com (Solana devnet).
 
 - **Risk Room** (`/risk`): the house's 39-state exposure matrix per match, read live from on-chain accounts, with the red line (TVL × α × λ), a netting metric ("capital freed vs. reserving every ticket's max payout separately", computed from on-chain bets, flow-bot bets included), a labelled what-if settlement through the loss waterfall (simulation), and a bet tape.
 - **On-chain netting rebate** ("the book prices its own risk"): when a single bet reduces a match's worst case, `place_bet` improves the payout on the profit part by up to +1.5% (`MAX_REBATE_BPS` = 150; 300 bps per 100% of the red line freed), clamped by headroom so `max_loss` can never rise; risk-adding bets and parlays get none; rounding favours the vault. `BetPlaced` / `ParlayPlaced` events now carry `max_loss_before`, `max_loss_after`, `red_line`, `rebate_bps` and `payout`. Also new: `settle_market` only after kickoff (error 6020), `max_odds_age` bounded to 60..3600 s, `reserve_share_bps <= 10000` at initialize. Details: [TEST_REPORT.md](docs/hackathon/TEST_REPORT.md).

@@ -1,0 +1,12 @@
+**/node_modules
+**/target
+**/dist
+**/.keys
+**/.env
+**/.env.*
+.git
+docs
+goalfi-frontend/*
+!goalfi-frontend/src
+goalfi-frontend/src/*
+!goalfi-frontend/src/solana

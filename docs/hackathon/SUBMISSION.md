@@ -5,7 +5,7 @@ Branch `hackathon/risk-engine-live`. Program id `3YGNQXegT7ALx2tnxqsPbeXmW1DfMcN
 
 | | |
 |---|---|
-| Live demo URL | **TBD** (teammate deploys; likely Vercel + devnet) |
+| Live demo URL | **https://goalfi.fulinlabs.com** (Solana devnet; vault `8Yg7TLNhp1gYW3JzWqBVPrsF4EVSzNJUUvJhWcurpzpY`) |
 | Demo video | TBD |
 | Repo | this repository |
 | Cluster | localnet verified (104/104 solvency invariants, `cargo test` 22 passed); devnet deploy pending |
@@ -69,7 +69,7 @@ Please read this carefully; the owner must confirm the first column before submi
 | `baf4ca3` | UX fixes from the judge review (Risk-first mobile nav, stable market selection, plain-language KPIs, opaque bet overlays, Bet Placed to Risk Room link, betting-open status fix, cluster-aware copy) |
 | `ef59583`, `6b8416c` | Docs aligned with code; original program id restored |
 
-Still to do at time of writing (from `PLAN.md`): devnet deploy and public demo URL (owner), demo video recording, Solflare and Phantom manual test.
+Deployed: program `3YGNQXegT7ALx2tnxqsPbeXmW1DfMcNvczhmPbQv7Fae` on Solana devnet, app at https://goalfi.fulinlabs.com (Cloudflare Worker: static app + same-origin proxies for the data API, risk engine and devnet RPC). Still to do: demo video recording, Solflare and Phantom manual test.
 
 ## Why Solana
 
@@ -149,7 +149,7 @@ This works on Solana because the risk check, the rebate and the transfer are one
 
 ## Judge FAQ
 
-**1. Is this a real product or a demo?** Honest answer: a working end-to-end prototype on test USDC. The program, keeper, app, rebate and solvency proof work end to end on localnet (`cargo test` 22 passed, vitest 47 passed in `src/solana`, `verify.ts` 104/104); the devnet deployment and public URL are pending (TBD). We have no users and no volume, and the flow bot's bets are labelled as simulated. The "real user and problem" is the LP who cannot see per-match exposure and the bettor who lacks liquidity on small matches; we have not validated demand with real users.
+**1. Is this a real product or a demo?** Honest answer: a working end-to-end prototype on test USDC. The program, keeper, app, rebate and solvency proof work end to end on localnet (`cargo test` 22 passed, vitest 47 passed in `src/solana`, `verify.ts` 104/104); the program is deployed on devnet and the app is public at https://goalfi.fulinlabs.com. We have no users and no volume, and the flow bot's bets are labelled as simulated. The "real user and problem" is the LP who cannot see per-match exposure and the bettor who lacks liquidity on small matches; we have not validated demand with real users.
 
 **2. The oracle is centralised. Why trust it?** Today, the keeper's key sets prices and results, so the oracle is a trusted party. What is bounded: the program refuses a stale price (`OddsStale`), prices come with an odds floor the bettor sets (`OddsMoved`), and the red line limits what a bad price can cost in a single match. The staleness window is `max_odds_age` = 1800 s (`setup.ts`), now bounded on-chain to 60..3600 s. Settlement now requires `now >= kickoff` (error 6020), but the oracle can still move `kickoff` via `update_odds`. What is not solved: the same key also posts final scores and can move `kickoff`, so a malicious or compromised oracle can settle any market with any score and drain up to about TVL across matches (TEST_REPORT finding 3). The red line does not bound that. The path forward is multiple oracle signers, a dispute window on settlement, and result data from more than one provider. We do not claim that today.
 
