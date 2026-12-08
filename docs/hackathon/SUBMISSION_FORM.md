@@ -34,7 +34,7 @@ Every sportsbook hides its risk desk. GoalFi puts it on Solana. Bet on any footb
 - **Vault:** [8Yg7TLNh…zpY](https://explorer.solana.com/address/8Yg7TLNhp1gYW3JzWqBVPrsF4EVSzNJUUvJhWcurpzpY?cluster=devnet)
 - **A placed bet:** [tx 2gRWYHki…](https://explorer.solana.com/tx/2gRWYHkiP6oLJyrWmHL5paAsfyN64TEFbrugobbV45aVnwQFWYscSioap2HFDvB2o57qfDPrgaVfeFmbqFmv6gGN?cluster=devnet)
 - **Keeper pushing live odds:** [oracle 36wcpebT…](https://explorer.solana.com/address/36wcpebT2ZBheWbgeaF9dgRWW8Q21vqq2T3dxks3xAjr?cluster=devnet)
-- 🎥 **Demo video:** https://youtu.be/qiGHmjXSoRc
+- 🎥 **Demo video:** https://youtu.be/VXUSlwCg2vQ
 
 ## The problem
 
