@@ -170,12 +170,16 @@ These rules are ported from GoalFi's own off-chain risk engine and backend (`mat
 
 ## 5. Run it locally
 
-Prerequisites: Rust, Solana CLI ≥ 2.x, Anchor 1.1.2 and Bun.
+Prerequisites: Rust, Solana CLI (Agave 4.x), Anchor 1.1.2 (for the IDL/Codama client) and Bun.
+
+The program must be built as **SBPF v3**: devnet (and Agave 4.x validators) only accept v3 programs
+(SIMD-0500), and `anchor build` 1.1 emits v0. `cargo-build-sbf` from Agave 3.1 with platform-tools v1.58
+builds v3 (Agave 4.5 no longer ships `cargo-build-sbf`).
 
 ```bash
 # 1. local chain with the program preloaded
 cd solana
-anchor build
+cargo-build-sbf --tools-version v1.58 --arch v3 --manifest-path programs/goalfi_vault/Cargo.toml --sbf-out-dir target/deploy
 solana-test-validator --reset --bpf-program 3YGNQXegT7ALx2tnxqsPbeXmW1DfMcNvczhmPbQv7Fae target/deploy/goalfi_vault.so
 
 # 2. (new terminal) mock USDC + vault + seed liquidity, writes goalfi-frontend/src/solana/deployment.json
@@ -207,17 +211,40 @@ Risk Room: open `http://127.0.0.1:8080/risk` once the keeper and (optionally) th
 In the app, open **Vault** → *Connect* → **Play instantly (Demo Wallet)** → *Get 1,000 test
 USDC* → **Match** → pick a price → *Sign & Place Bet*.
 
-### Devnet
+### Devnet (live)
+
+The program is deployed on **Solana devnet** and bootstrapped (2026-12-08):
+
+| | Address |
+|---|---|
+| Program (SBPF v3, upgradeable) | [`3YGNQXegT7ALx2tnxqsPbeXmW1DfMcNvczhmPbQv7Fae`](https://explorer.solana.com/address/3YGNQXegT7ALx2tnxqsPbeXmW1DfMcNvczhmPbQv7Fae?cluster=devnet) |
+| ProgramData | `61ayk3hCkrNk2LHfCF5hEPN34E9qqm9epWymQULj2nDv` |
+| Upgrade authority / vault admin (deployer) | `3uCLKUQ1TBAswweugENmJfh1TpneZEDhXBvoHnn68PGR` |
+| Oracle (keeper) | `36wcpebT2ZBheWbgeaF9dgRWW8Q21vqq2T3dxks3xAjr` |
+| Vault | `8Yg7TLNhp1gYW3JzWqBVPrsF4EVSzNJUUvJhWcurpzpY` |
+| Vault USDC token account | `2g4HrVZ6uxZhCjk6UfP7DTti3ZVis9FSbu32dhd8xuXc` |
+| gUSDC share mint | `A9RLqm6Bt9E5Vsykss2Sg5zb3ciqZ3wa8JHoT111vdrM` |
+| Test USDC mint (faucet-only) | `xXFWJpHqkrMfLxg699JrWXUEEZ1V9eBedFxovP18g4z` |
+| Deploy transaction | [`2PuWFCKV…Ns34q`](https://explorer.solana.com/tx/2PuWFCKVN9UoaTP18yMDEy5MrMAupa8PxGbcAMSc4vz4Uv2We84o6DFYQrCfkjDB1zga24gNWRN6VxWxkwNYs34q?cluster=devnet) |
+| Vault `initialize` | [`4mYaVRG9…9gP7LdAW`](https://explorer.solana.com/tx/4mYaVRG92j4VBqhjsHpaxJNTebAci2F5mM5sAwfUuf6dZbcFzaXoKbhB93y42yKrRnCb9LjSjn4M5U4c9gP7LdAW?cluster=devnet) |
+| LP seed deposit (25,000 test USDC) | [`57AL6YXL…ByMfV75`](https://explorer.solana.com/tx/57AL6YXL4pTwbckEJcgP5ZMjTpYtbdz6wc2CsxYDjEunkcGFGnLTdqQU2YJQGeSmVQCcYSaTqJRm8bCBTByMfV75?cluster=devnet) |
+
+`goalfi-frontend/src/solana/deployment.json` points at devnet; `bun scripts/setup.ts` (localnet) rewrites it.
+
+To redeploy or upgrade:
 
 ```bash
 cd solana
-solana config set -u devnet
-# fund the deployer (~7 SOL) at https://faucet.solana.com
-anchor deploy --provider.cluster devnet
-CLUSTER=devnet bun scripts/setup.ts      # rewrites deployment.json for devnet
-CLUSTER=devnet bun keeper/keeper.ts
-# app: VITE_GAS_STATION_URL=<public keeper URL> bun run dev / build
+cargo-build-sbf --tools-version v1.58 --arch v3 --manifest-path programs/goalfi_vault/Cargo.toml --sbf-out-dir target/deploy
+solana program deploy target/deploy/goalfi_vault.so --program-id .keys/program.json --keypair .keys/deployer.json --max-len 500000 -u devnet
+CLUSTER=devnet bun scripts/setup.ts      # idempotent; rewrites deployment.json for devnet
+CLUSTER=devnet FLOW_BOT=1 CORS_ORIGINS=<app origin> bun keeper/keeper.ts   # oracle, settlement, payouts, gas station, flow bot
+# app: VITE_GAS_STATION_URL=<public keeper URL> bun run build
 ```
+
+The public devnet RPC rate-limits hard (HTTP 429): with it the keeper needs several cycles to create every
+market. For a hosted demo set `RPC_URL` (keeper) and `PUBLIC_RPC_URL` (written to `deployment.json` for the
+app) to a dedicated devnet RPC.
 
 `CLUSTER=localnet keeper/keeper.ts settle <matchId> <home> <away>` and `void <matchId>` force a
 result during a demo. `settle` only works after kick-off (error 6020); to show settlement and

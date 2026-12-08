@@ -65,10 +65,10 @@ Bot pubkeys are written to `goalfi-frontend/public/flowbots.json` (`{label: "Sim
 ```bash
 export PATH=$HOME/.local/share/solana/install/active_release/bin:$PATH
 cd solana
-# 1. build (anchor build is broken with Agave 4.4.2 platform tools)
-cargo-build-sbf --manifest-path programs/goalfi_vault/Cargo.toml --sbf-out-dir target/deploy
-# 2. deploy. .so is ~391 KB: rent-exempt ~2.72 SOL; max-len 500000 leaves upgrade headroom (~3.5 SOL, ~7 SOL peak
-#    while the buffer account exists, the buffer part is refunded). Fund the deployer first.
+# 1. build as SBPF v3 (devnet only accepts v3, SIMD-0500; cargo-build-sbf from Agave 3.1 + platform-tools v1.58)
+cargo-build-sbf --tools-version v1.58 --arch v3 --manifest-path programs/goalfi_vault/Cargo.toml --sbf-out-dir target/deploy
+# 2. deploy. .so is ~394 KB; with max-len 500000 the program data rent on devnet was 1.29 SOL (the buffer is
+#    refunded; close a failed deploy's buffer with `solana program close <buffer>`). Fund the deployer first.
 solana program deploy target/deploy/goalfi_vault.so --program-id .keys/program.json -u devnet --max-len 500000
 # 3. bootstrap: mock USDC mint, vault, LP seed (25k via faucet), writes goalfi-frontend/src/solana/deployment.json
 CLUSTER=devnet RPC_URL=<devnet rpc> bun scripts/setup.ts

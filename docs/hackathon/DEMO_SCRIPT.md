@@ -8,7 +8,7 @@ Every step below was rehearsed end to end on localnet. The numbers quoted (e.g. 
 
 ```bash
 cd solana
-anchor build                                   # the .so must include the rebate, settle-after-kickoff and parlay-cap rules
+cargo-build-sbf --tools-version v1.58 --arch v3 --manifest-path programs/goalfi_vault/Cargo.toml --sbf-out-dir target/deploy   # SBPF v3, see README
 solana-test-validator --reset --bpf-program 3YGNQXegT7ALx2tnxqsPbeXmW1DfMcNvczhmPbQv7Fae target/deploy/goalfi_vault.so
 # new terminal
 solana airdrop 100 $(solana-keygen pubkey .keys/deployer.json) -u localhost
@@ -64,4 +64,4 @@ cd goalfi-frontend && bun run dev              # http://127.0.0.1:8080
 - If asked what is ported and what is new:
   - **Same as GoalFi's production engine:** the 39-state matrix, α/λ red line, parlay slicing weights, parlay payout cap (truncated at min(5% TVL, 50k)), loss waterfall and reserve tiers, exit-fee curve, and regular-time settlement.
   - **New on Solana:** the netting rebate, accepting hedges even above the line, the book-wide `locked ≤ TVL` check, and Proof of Solvency.
-- Deployment URL: TBD (set when deployed).
+- Devnet program: `3YGNQXegT7ALx2tnxqsPbeXmW1DfMcNvczhmPbQv7Fae` (addresses and transactions in README, "Devnet (live)"). The app URL is set once the frontend and keeper are hosted publicly.

@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build:sbf": "cargo-build-sbf --tools-version v1.58 --arch v3 --manifest-path programs/goalfi_vault/Cargo.toml --sbf-out-dir target/deploy",
     "codama": "bun scripts/codama.ts",
     "setup": "bun scripts/setup.ts",
     "keeper": "bun keeper/keeper.ts",
