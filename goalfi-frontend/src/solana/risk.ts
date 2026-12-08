@@ -402,19 +402,23 @@ export function wouldAccept(p: { leg: LegInput; stake: bigint; tvl: bigint; lock
 }
 
 /**
- * Would `place_parlay` accept this ticket? Mirrors lib.rs:370-440: combined odds and payout cap,
+ * Would `place_parlay` accept this ticket? Mirrors `place_parlay`: combined odds, payout truncated at the cap,
  * then each leg's slice is booked in order with `locked` carried forward.
  */
 export function wouldAcceptParlay(p: { legs: LegInput[]; stake: bigint; tvl: bigint; locked: bigint }): RiskDecision {
   const { legs, stake } = p;
   const odds = legs.map((l) => l.odds);
   const combined = combinedOddsBig(odds);
-  const payout = payoutFor(stake, combined);
+  // Over the cap the payout is truncated to it (as in the original risk engine); a stake at or above
+  // the cap is refused.
+  const cap = parlayCap(p.tvl);
+  const fullPayout = payoutFor(stake, combined);
+  const payout = fullPayout < cap ? fullPayout : cap;
   let guard: number | null = null;
   if (legs.length < 2 || legs.length > MAX_LEGS) guard = ERR.InvalidLegCount;
   else if (stake < MIN_STAKE) guard = ERR.AmountTooSmall;
   else if (odds.some((o) => o <= 1000n) || combined > MAX_PARLAY_ODDS) guard = ERR.InvalidOdds;
-  else if (payout > parlayCap(p.tvl)) guard = ERR.PayoutCapped;
+  else if (payout <= stake) guard = ERR.PayoutCapped;
 
   const slices = guard === null || guard === ERR.PayoutCapped ? parlaySlices(stake, payout, odds) : odds.map(() => ({ stake: 0n, liability: 0n }));
   let locked = p.locked;

@@ -1,7 +1,7 @@
 # GoalFi on Solana: a football book with a real risk engine on-chain
 
 GoalFi is a football prediction market. Players back 1X2, Over/Under and Asian Handicap
-markets (singles and 2–5 leg parlays) against a USDC **House Pool**. The pool is provided by
+markets (singles, and 3- or 5-leg parlays as in the original; the program accepts 2–5) against a USDC **House Pool**. The pool is provided by
 LPs and protected by a risk engine ported from GoalFi's own off-chain book (rewritten as integer-only
 Rust, see `math.rs`). This repository puts that engine **into a Solana program**: every bet is priced, checked against risk limits,
 booked and settled on-chain in the same instruction that moves the money.
@@ -65,7 +65,7 @@ counts for each one, so judges can see that the data is live.
 
 The House Pool is not a simple "LPs pay winners" pool. The program enforces each of the
 mechanisms below. Pure integer math lives in `math.rs` (22 Rust tests, `cargo test`) and is mirrored in
-TypeScript (`goalfi-frontend/src/solana/risk.ts`; 47 vitest tests in `src/solana`, including `solvency.test.ts`). `demo.ts` checks that the TS matrix max-loss equals the program's stored value; the bet preview was spot-checked against the chain by hand (see `docs/hackathon/E2E_LOCALNET.md`).
+TypeScript (`goalfi-frontend/src/solana/risk.ts`; 48 vitest tests in `src/solana`, including `solvency.test.ts`). `demo.ts` checks that the TS matrix max-loss equals the program's stored value; the bet preview was spot-checked against the chain by hand (see `docs/hackathon/E2E_LOCALNET.md`).
 
 **39-state exposure matrix per match.** Each `Market` account keeps the house P&L in 39 states:
 the 36 exact scores from 0-0 to 5-5, plus three tail buckets (any score with more than 5 goals,
@@ -78,17 +78,23 @@ plus an away bet lowers the worst case. Example run (localnet, `docs/hackathon/E
 **Red line.** A bet is refused on-chain (`RedLineExceeded`, error 6014) if it would push a
 match's worst case past `TVL × α(TVL) × λ(time to kick-off)`:
 - α is 20% below 2M TVL, decaying linearly to 10% at 10M, then 5% above that.
-- λ steps down from 1.0 at 24h before kick-off to 0.70 at kick-off.
+- λ is linear between anchors: 1.0 at 24h before kick-off, 0.95 at 12h, 0.90 at 4h, 0.85 at 2h,
+  0.75 at 1h, 0.72 at 30 min and 0.70 at kick-off (the original engine's anchors).
 
-Bets that *reduce* risk are always accepted, so the same TVL can carry far more volume than a
-naive pool.
+α, λ and the red-line formula are the original engine's. One rule is ours: the original refuses any
+bet that leaves the match above its red line, while the program only checks bets that *raise* the
+worst case, so a hedge is always accepted (it can only move the book back towards the line). The
+same TVL can therefore carry far more volume than a naive pool.
 
 **Parlay risk slicing.** A parlay's liability is spread across its legs' matrices:
 - loss share per leg is `wᵢ = (oᵢ−1)/Σ(oⱼ−1)`;
 - principal share per leg is `vᵢ = (1−1/oᵢ)/Σ(1−1/oⱼ)`.
 
-Each leg's red line is checked in the same transaction. The payout is capped at
-min(5% TVL, 50k USDC).
+Each leg's red line is checked in the same transaction. As in the original, a payout above
+min(5% TVL, 50k USDC) is truncated to that cap (the ticket's effective odds become cap ÷ stake), and
+only a stake at or above the cap is refused. Differences from the original: slices are booked across
+all legs once, at placement (the original slices only matches that overlap in time and re-slices as
+legs settle), and combined odds are floored after each leg rather than once.
 
 **Loss waterfall** (applied on every settlement):
 1. LPs absorb a first-loss band of 3% of equity.
@@ -96,15 +102,21 @@ min(5% TVL, 50k USDC).
    runs low: >20% water level → 3% of TVL, 10–20% → 1.5%, 5–10% → 0.5%, <5% → 0.
 3. Anything beyond that is shared pro rata by LPs.
 
-40% of house profit is retained in the reserve.
+40% of each match's net house profit is retained in the reserve (the original's per-match
+settlement mode, without its 1% protocol fee on turnover).
 
 **Utilisation-priced instant exit.** LPs hold gUSDC shares (SPL mint, PDA authority). The
 instant-withdraw fee is 1% at 0% utilisation, rises linearly to 4% at 50% and to 15% at 100%.
-The fee stays with the remaining LPs. Capital that backs open bets cannot leave.
+The fee stays with the remaining LPs. Capital that backs open bets cannot leave. Utilisation here
+is the sum of netted per-match worst cases over TVL (the original uses gross locked payouts), and
+the original's 24h queued withdrawal is not ported.
 
 **Settlement.** Settlement uses regular-time results only (90 minutes plus stoppage time). The
-keeper settles from the API's `regularTimeResultStatus`. It voids cancelled, abandoned,
-awarded and walk-over matches, and matches postponed or suspended for more than 24h. It then
+keeper settles from the API's `regularTimeResultStatus`. As in the backend, a cancelled match is
+voided at once; postponed, suspended, interrupted, abandoned, awarded and walk-over matches are
+voided 24h after kick-off (or as soon as the API marks the result a refund). Only half-point lines
+exist (as in the original pricing engine), so there are no pushes. The keeper puts the three most
+balanced O/U and handicap lines of each match on its price board. It then
 cranks the payouts (`claim` is permissionless and always pays the bet owner).
 
 These rules are ported from GoalFi's own off-chain risk engine and backend (`math.rs` header names the sources): the logic was rewritten as integer-only Rust, and those repos are not part of this repository.
@@ -140,7 +152,7 @@ These rules are ported from GoalFi's own off-chain risk engine and backend (`mat
 **Base:**
 
 - The Anchor program: vault, LP shares, faucet, markets with price boards, singles, parlays,
-  settlement, void, claim, the full risk math, 18 Rust unit/property tests and 20 typed errors.
+  settlement, void, claim, the full risk math, 22 Rust unit/property tests and 21 typed errors.
 - A Codama-generated TypeScript client plus an SDK (`goalfi-frontend/src/solana/`) built on
   `@solana/kit` 8.
 - A keeper that syncs the GoalFi API to on-chain price boards, settles and voids markets, cranks
@@ -175,6 +187,8 @@ bun keeper/keeper.ts
 
 # 4. (optional) the full on-chain walkthrough / integration test
 bun scripts/demo.ts
+# 4b. before recording the demo video: load one match to ~85% of its red line (see DEMO_SCRIPT.md)
+bun scripts/stage-demo.ts
 
 # 5. (optional) Proof of Solvency: recompute the book's invariants from raw accounts, exit code 0 if all hold
 bun scripts/verify.ts            # add --rpc <URL> for another cluster
@@ -206,7 +220,8 @@ CLUSTER=devnet bun keeper/keeper.ts
 ```
 
 `CLUSTER=localnet keeper/keeper.ts settle <matchId> <home> <away>` and `void <matchId>` force a
-result during a demo.
+result during a demo. `settle` only works after kick-off (error 6020); to show settlement and
+payouts on upcoming fixtures, run `bun scripts/demo.ts`, which uses sandbox copies.
 
 ## Repository layout
 
@@ -215,7 +230,7 @@ solana/
   programs/goalfi_vault/src/lib.rs    instructions, accounts, events, errors
   programs/goalfi_vault/src/math.rs   39-state matrix, red line, fees, waterfall, parlay slicing (+tests)
   keeper/keeper.ts                    oracle: API → price boards, settlement, payout crank, gas station
-  scripts/setup.ts | demo.ts | verify.ts | codama.ts
+  scripts/setup.ts | demo.ts | verify.ts | stage-demo.ts | codama.ts
 goalfi-frontend/
   src/solana/        client/ (Codama), sdk.ts, risk.ts, solvency.ts, wallet.ts, quotes.ts, deployment.json
   src/pages/Vault.tsx, src/components/solana/   House Pool, risk heatmaps, data-source probes

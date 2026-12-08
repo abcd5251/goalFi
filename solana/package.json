@@ -7,7 +7,8 @@
     "setup": "bun scripts/setup.ts",
     "keeper": "bun keeper/keeper.ts",
     "demo": "bun scripts/demo.ts",
-    "verify": "bun scripts/verify.ts"
+    "verify": "bun scripts/verify.ts",
+    "stage-demo": "bun scripts/stage-demo.ts"
   },
   "dependencies": {
     "@solana/kit": "^8.6.0",

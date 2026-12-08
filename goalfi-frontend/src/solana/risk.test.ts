@@ -311,14 +311,20 @@ describe("place_parlay acceptance", () => {
     expect(d.kind).toBe("within");
   });
 
-  it("PayoutCapped 6018 above min(5% TVL, 50k)", () => {
+  it("truncates the payout at min(5% TVL, 50k) like the original risk engine", () => {
     const d = wouldAcceptParlay({ legs, stake: 10n * U, tvl: 1_000n * U, locked: 0n });
-    expect(d.error).toBe(ERR.PayoutCapped); // cap 50 USDC < 90
+    expect(d.error).toBe(null);
+    expect(d.payout).toBe(50n * U); // 9x would pay 90; cap 50 USDC
   });
 
-  it("maxAcceptedStake respects the payout cap: 9x payout <= 50 USDC -> 5,555,555", () => {
+  it("PayoutCapped 6018 only when the stake reaches the cap", () => {
+    const d = wouldAcceptParlay({ legs, stake: 50n * U, tvl: 1_000n * U, locked: 0n });
+    expect(d.error).toBe(ERR.PayoutCapped);
+  });
+
+  it("maxAcceptedStake respects the payout cap: payout truncated at 50 USDC, so any stake below 50 is accepted", () => {
     const decide = (stake: bigint) => wouldAcceptParlay({ legs, stake, tvl: 1_000n * U, locked: 0n });
-    expect(maxAcceptedStake(decide, 10n * U)).toBe(5_555_555n);
+    expect(maxAcceptedStake(decide, 60n * U)).toBe(50n * U - 1n);
   });
 
   it("carries `locked` leg to leg, and reports the red-line breach", () => {

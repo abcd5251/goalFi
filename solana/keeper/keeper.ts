@@ -2,8 +2,9 @@
 //
 //   prices  : GoalFi pricing engine (Pinnacle de-vig/re-vig, Betfair lay shield, x1000 grid)
 //             -> `update_odds` on each match's on-chain price board, every cycle
-//   results : GoalFi regular-time result snapshot (90' + stoppage, discrepancy-gated)
-//             -> `settle_market`, or `void_market` for CANC/ABD/PST/... fixtures
+//   results : GoalFi regular-time result snapshot (90' + stoppage)
+//             -> `settle_market`, or `void_market`: CANC at once; PST/SUSP/INT/ABD/AWD/WO 24h after
+//             kick-off (the backend's anomaly rule), or whenever the API marks the result as a refund
 //   payouts : every open bet on a final market is cranked (`claim` / `settle_parlay`),
 //             so winners are paid automatically without having to come back.
 //
@@ -21,7 +22,9 @@ import * as sdk from "../../goalfi-frontend/src/solana/sdk";
 const INTERVAL = Number(process.env.KEEPER_INTERVAL ?? 60) * 1000;
 const DAYS_AHEAD = Number(process.env.KEEPER_DAYS ?? 3);
 const MAX_LINES = 3;
-const VOID_STATUSES = new Set(["CANC", "ABD", "AWD", "WO"]);
+// Same as the backend (match-anomaly.constants): only CANC voids at once, the rest after 24h.
+const VOID_STATUSES = new Set(["CANC"]);
+const VOID_AFTER_24H = new Set(["PST", "SUSP", "INT", "ABD", "AWD", "WO"]);
 const FINAL_STATUSES = new Set(["FT", "AET", "PEN"]);
 
 const oracle = await loadSigner("oracle");
@@ -58,6 +61,21 @@ function isHalfLine(milli: number) {
   return Math.abs(milli % 1000) === 500;
 }
 
+/**
+ * The board has room for MAX_LINES lines per market. The API lists lines in ascending order (it can
+ * return 4-5 O/U lines), so taking the first three would push 0.5/1.5/2.5 instead of the main lines.
+ * Keep the most balanced lines (closest to even money), in their original order.
+ */
+function mainLines<T>(lines: T[], odds: (l: T) => [unknown, unknown]): T[] {
+  if (lines.length <= MAX_LINES) return lines;
+  const skew = (l: T) => {
+    const [a, b] = odds(l).map(Number);
+    return Number.isFinite(a) && Number.isFinite(b) && a > 0 && b > 0 ? Math.abs(Math.log(a / b)) : Infinity;
+  };
+  const keep = new Set([...lines].sort((x, y) => skew(x) - skew(y)).slice(0, MAX_LINES));
+  return lines.filter((l) => keep.has(l));
+}
+
 /** GoalFi pricing-engine markets -> on-chain price board entries. */
 export function toPrices(m: ApiMatch) {
   const prices: { marketType: number; selection: number; line: number; odds: number }[] = [];
@@ -68,13 +86,13 @@ export function toPrices(m: ApiMatch) {
     prices.push({ marketType: 0, selection: 1, line: 0, odds: x.draw });
     prices.push({ marketType: 0, selection: 2, line: 0, odds: x.away });
   }
-  for (const ou of (m.markets?.OVER_UNDER ?? []).slice(0, MAX_LINES)) {
+  for (const ou of mainLines(m.markets?.OVER_UNDER ?? [], (l) => [l.over, l.under])) {
     const line = Math.round(Number(ou.line) * 1000);
     if (!isHalfLine(line) || line <= 0 || !ok(ou.over) || !ok(ou.under)) continue;
     prices.push({ marketType: 1, selection: 0, line, odds: ou.over });
     prices.push({ marketType: 1, selection: 1, line, odds: ou.under });
   }
-  for (const hc of (m.markets?.HANDICAP ?? []).slice(0, MAX_LINES)) {
+  for (const hc of mainLines(m.markets?.HANDICAP ?? [], (l) => [l.home, l.away])) {
     const line = Math.round(Number(hc.line) * 1000); // quoted from the home side
     if (!isHalfLine(line) || !ok(hc.home) || !ok(hc.away)) continue;
     prices.push({ marketType: 2, selection: 0, line, odds: hc.home });
@@ -138,7 +156,7 @@ async function settleFinished() {
     const short = match.status?.short;
     const rt = match.regularTimeResultStatus;
     const marketAddr = await sdk.marketAddress(m.matchId);
-    if (rt === "refund" || VOID_STATUSES.has(short) || (["PST", "SUSP", "INT"].includes(short) && now > Number(m.kickoff) + 86_400)) {
+    if (rt === "refund" || VOID_STATUSES.has(short) || (VOID_AFTER_24H.has(short) && now > Number(m.kickoff) + 86_400)) {
       await send([await sdk.getVoidMarketInstructionAsync({ oracle, vaultToken: await sdk.vaultTokenAddress(), market: marketAddr })], `void ${m.matchId} (${short})`);
     } else if (FINAL_STATUSES.has(short) && rt === "available" && match.regularTimeHomeScore != null && match.regularTimeAwayScore != null) {
       await settle(m.matchId, match.regularTimeHomeScore, match.regularTimeAwayScore);

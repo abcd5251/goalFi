@@ -199,12 +199,13 @@ export function RiskPreviewPanel({
       {!refused && !isParlay && decision.rebateBps > 0n && (
         <div className="mt-2 rounded-[8px] bg-risk-live/10 p-2.5 ring-1 ring-inset ring-risk-live/30" data-testid="netting-rebate">
           <p className="font-oxanium text-[12px] font-semibold leading-[18px] text-primary">
-            Netting rebate +{(Number(decision.rebateBps) / 100).toFixed(2)}%
+            Netting rebate +{(Number(decision.rebateBps) / 100).toFixed(2)}% on your profit
+            {" · "}+{rebateUsdc(decision.payout - decision.basePayout)} USDC
           </p>
           <p className="font-oxanium text-[11px] leading-[16px] text-muted-foreground">
-            The program pays you better odds because your bet reduces house risk
-            {stake > 0n ? <> ({(Number((decision.basePayout * 1000n) / stake) / 1000).toFixed(3)} → {(Number((decision.payout * 1000n) / stake) / 1000).toFixed(3)} odds)</> : null}. Payout {usd(decision.basePayout)} →{" "}
-            <span className="font-semibold text-foreground">{usd(decision.payout)} USDC</span>.
+            Your bet reduces house risk, so the program adds this on top of the{" "}
+            <span className="font-semibold text-foreground">{usd(decision.basePayout)} USDC</span> quoted payout. The more of
+            the red line your bet frees, the bigger the rebate (up to +1.5%).
           </p>
         </div>
       )}
@@ -237,6 +238,13 @@ export function RiskPreviewPanel({
       )}
     </div>
   );
+}
+
+/** USDC (6 decimals) with enough precision that a small rebate never renders as +0.00. */
+function rebateUsdc(v: bigint): string {
+  const n = Number(v) / 1e6;
+  const digits = Math.abs(n) >= 1 ? 2 : 4;
+  return n.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
 function refusalText(error: number | null, leg: LegRisk, payout: bigint): string {

@@ -417,8 +417,10 @@ pub mod goalfi_vault {
         require!(combined <= MAX_PARLAY_ODDS, GoalFiError::InvalidOdds);
         require!(combined >= min_combined_odds, GoalFiError::OddsMoved);
         let cap = mul_div(tvl, PARLAY_CAP_BPS, BPS).min(PARLAY_CAP_ABS);
-        let payout = payout_for(stake, combined);
-        require!(payout <= cap, GoalFiError::PayoutCapped);
+        // Like the original risk engine (parlay-quote.ts): a payout over the cap is truncated to the
+        // cap (the ticket's effective odds become cap / stake); only a stake at or above the cap is refused.
+        let payout = payout_for(stake, combined).min(cap);
+        require!(payout > stake, GoalFiError::PayoutCapped);
 
         // Slice the ticket's liability and principal across its legs and book each slice.
         let mut slices = [(0u64, 0u64); MAX_LEGS];

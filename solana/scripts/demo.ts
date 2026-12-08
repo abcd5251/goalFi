@@ -127,6 +127,16 @@ const parlay = await sdk.placeParlayIxs(bettor, legs, 10n * U, BigInt(comb));
 await B.sendTransaction(parlay.instructions);
 const pBet = (await sdk.fetchBetsByOwner(rpc, bettor.address)).find((b) => b.address === parlay.bet)!;
 ok(pBet.data.legCount === 3, `parlay @${(Number(pBet.data.odds) / 1000).toFixed(2)} booked, liability sliced across 3 matrices`);
+{
+  // over the cap min(5% TVL, 50k) the payout is truncated to the cap, as in the original risk engine
+  const { parlayCap } = await import("../../goalfi-frontend/src/solana/risk");
+  const cap = parlayCap((await sdk.fetchVaultState(rpc))!.tvl);
+  const bigStake = (cap * 1000n) / BigInt(comb) + 50n * U;
+  const big = await sdk.placeParlayIxs(bettor, legs, bigStake, BigInt(comb));
+  await B.sendTransaction(big.instructions);
+  const bBet = (await sdk.fetchBetsByOwner(rpc, bettor.address)).find((b) => b.address === big.bet)!;
+  ok(bBet.data.payout === cap, `parlay over the cap: stake ${sdk.formatUsdc(bigStake)} x ${(comb / 1000).toFixed(2)} truncated to the ${sdk.formatUsdc(cap)} USDC cap`);
+}
 
 console.log("\n⑤ settle + auto payout");
 const vaultToken = await sdk.vaultTokenAddress();
