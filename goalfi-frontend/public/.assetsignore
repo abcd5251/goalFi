@@ -1,0 +1,4 @@
+# Cloudflare compresses on the fly; the precompressed copies are only for nginx gzip_static/brotli_static.
+*.gz
+*.br
+.assetsignore

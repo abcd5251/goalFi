@@ -3,27 +3,23 @@
   "note": "Market flow simulator: these wallets place small automated bets with test USDC so the Risk Room has live flow.",
   "cluster": "devnet",
   "wallets": [
+    "3a7RRVYF54dyUoHhLG8gdTEdyutt97Pb7mV2uXGmFrtn",
+    "Dn5Wzz39e1VPsSHYmU4wKzZctdjaq8TZLyjnvEbnyXEa",
+    "55cx5EDjEUmHvHod8ZBZ3uwrCTKGj2e7iRMLKSP5xwJk",
+    "TYQuyagWUa1S5RqAtZixeipZpjBvDM71ExmQsGhwmqq",
     "D3o1uAP5dKrcsPuaNAk4zrsVfCjrsB5gzHyGToLWACrh",
     "Hit7HTvXyHimrE44q7innQkLjMdM82qu54Yk6XuJnh3D",
     "BviirXE6R5QaPG5m7n12tvRSSY6N4pVXU5VD9Jmm746C",
     "EkLDZUvthGWnHUL2eWFqWPY1qD71DEgYshaeSSXtva7x"
   ],
   "bots": [
-    {
-      "name": "flowbot-1",
-      "address": "D3o1uAP5dKrcsPuaNAk4zrsVfCjrsB5gzHyGToLWACrh"
-    },
-    {
-      "name": "flowbot-2",
-      "address": "Hit7HTvXyHimrE44q7innQkLjMdM82qu54Yk6XuJnh3D"
-    },
-    {
-      "name": "flowbot-3",
-      "address": "BviirXE6R5QaPG5m7n12tvRSSY6N4pVXU5VD9Jmm746C"
-    },
-    {
-      "name": "flowbot-4",
-      "address": "EkLDZUvthGWnHUL2eWFqWPY1qD71DEgYshaeSSXtva7x"
-    }
+    { "name": "flowbot-1", "address": "3a7RRVYF54dyUoHhLG8gdTEdyutt97Pb7mV2uXGmFrtn" },
+    { "name": "flowbot-2", "address": "Dn5Wzz39e1VPsSHYmU4wKzZctdjaq8TZLyjnvEbnyXEa" },
+    { "name": "flowbot-3", "address": "55cx5EDjEUmHvHod8ZBZ3uwrCTKGj2e7iRMLKSP5xwJk" },
+    { "name": "flowbot-4", "address": "TYQuyagWUa1S5RqAtZixeipZpjBvDM71ExmQsGhwmqq" },
+    { "name": "flowbot-1 (Allen's local keeper)", "address": "D3o1uAP5dKrcsPuaNAk4zrsVfCjrsB5gzHyGToLWACrh" },
+    { "name": "flowbot-2 (Allen's local keeper)", "address": "Hit7HTvXyHimrE44q7innQkLjMdM82qu54Yk6XuJnh3D" },
+    { "name": "flowbot-3 (Allen's local keeper)", "address": "BviirXE6R5QaPG5m7n12tvRSSY6N4pVXU5VD9Jmm746C" },
+    { "name": "flowbot-4 (Allen's local keeper)", "address": "EkLDZUvthGWnHUL2eWFqWPY1qD71DEgYshaeSSXtva7x" }
   ]
 }

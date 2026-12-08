@@ -14,7 +14,7 @@
 //   bun keeper/keeper.ts --once             # one cycle
 //   bun keeper/keeper.ts settle <id> <h> <a>   # demo: force-settle a match at a score
 //   bun keeper/keeper.ts void <id>             # demo: void a match
-import { address as toAddress, lamports, type Instruction } from "@solana/kit";
+import { address as toAddress, generateKeyPairSigner, lamports, type Instruction } from "@solana/kit";
 import { getTransferSolInstruction } from "@solana-program/system";
 import { CLUSTER, GOALFI_API, RPC_URL, hasEnvKey, loadSigner, makeClient } from "../scripts/env";
 import * as sdk from "../../goalfi-frontend/src/solana/sdk";
@@ -31,7 +31,11 @@ const VOID_STATUSES = new Set(["CANC"]);
 const VOID_AFTER_24H = new Set(["PST", "SUSP", "INT", "ABD", "AWD", "WO"]);
 const FINAL_STATUSES = new Set(["FT", "AET", "PEN"]);
 
-const oracle = await loadSigner("oracle");
+// No oracle key (the oracle still runs on a teammate's machine): serve only the gas station and the flow bot.
+// Setting ORACLE_KEY turns the price / settle / payout loop on. Never run two keepers with the same oracle key.
+const oracleKey = await loadSigner("oracle").catch(() => null);
+const ORACLE_ON = !!oracleKey;
+const oracle = oracleKey ?? (await generateKeyPairSigner());
 const client = makeClient(oracle);
 const rpc = client.rpc;
 
@@ -267,12 +271,12 @@ function startServer() {
       if (url.pathname === "/health" && req.method === "GET") {
         const now = Date.now();
         const age = health.lastCycleAt ? Math.round((now - health.lastCycleAt) / 1000) : null;
-        const stale = age === null ? now - health.startedAt > 3 * INTERVAL : age > (INTERVAL / 1000) * 3 + 60;
+        const stale = !ORACLE_ON ? false : age === null ? now - health.startedAt > 3 * INTERVAL : age > (INTERVAL / 1000) * 3 + 60;
         return Response.json(
           {
             ok: !stale,
             cluster: CLUSTER,
-            oracle: oracle.address,
+            oracle: ORACLE_ON ? oracle.address : null,
             uptimeSec: Math.round((now - health.startedAt) / 1000),
             lastCycleAt: health.lastCycleAt ? new Date(health.lastCycleAt).toISOString() : null,
             lastCycleAgeSec: age,
@@ -322,7 +326,7 @@ function startServer() {
 }
 
 const [cmd, ...args] = process.argv.slice(2);
-log(`GoalFi keeper on ${CLUSTER} (${new URL(RPC_URL).host}) · oracle ${oracle.address} · API ${GOALFI_API}`);
+log(`GoalFi keeper on ${CLUSTER} (${new URL(RPC_URL).host}) · oracle ${ORACLE_ON ? oracle.address : "off (no ORACLE_KEY)"} · API ${GOALFI_API}`);
 if (cmd === "settle") {
   await settle(BigInt(args[0]), Number(args[1]), Number(args[2]));
   await crankPayouts();
@@ -336,6 +340,10 @@ if (cmd === "settle") {
   if (env.FLOW_BOT === "1") {
     const { runFlowBot } = await import("./flowbot");
     runFlowBot().catch((e) => log("flow bot crashed", e.message));
+  }
+  if (!ORACLE_ON) {
+    log("oracle loop off: gas station and flow bot only");
+    await new Promise(() => {});
   }
   for (;;) {
     await cycle();

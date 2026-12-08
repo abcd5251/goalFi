@@ -1,0 +1,21 @@
+// Hosted demo: https://goalfi.fulinlabs.com (Cloudflare Workers + static assets).
+// Deploy:  bun run deploy:cf        (builds with the devnet env below, then `wrangler deploy`)
+// Secret:  wrangler secret put SOLANA_RPC_UPSTREAM   (QuickNode devnet URL incl. token, trailing slash)
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "goalfi",
+  "main": "worker/index.ts",
+  "compatibility_date": "2025-09-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/rpc", "/rpc/", "/matches/api/v1/*", "/vault/v6/risk-engine/*"]
+  },
+  "vars": {
+    "GOALFI_BACKEND": "https://dev.goalfi.io"
+  },
+  "routes": [{ "pattern": "goalfi.fulinlabs.com", "custom_domain": true }],
+  "workers_dev": true,
+  "observability": { "enabled": true }
+}
