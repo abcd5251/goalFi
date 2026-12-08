@@ -28,6 +28,14 @@ Every sportsbook hides its risk desk. GoalFi puts it on Solana. Bet on any footb
 🔗 **Try it:** https://goalfi.fulinlabs.com (devnet, one click, no wallet or SOL needed)
 📦 **Program:** `3YGNQXegT7ALx2tnxqsPbeXmW1DfMcNvczhmPbQv7Fae` · **Repo:** https://github.com/abcd5251/goalFi
 
+## ✅ Proof it works on-chain (Solana devnet)
+
+- **Program:** [3YGNQXeg…Fae](https://explorer.solana.com/address/3YGNQXegT7ALx2tnxqsPbeXmW1DfMcNvczhmPbQv7Fae?cluster=devnet)
+- **Vault:** [8Yg7TLNh…zpY](https://explorer.solana.com/address/8Yg7TLNhp1gYW3JzWqBVPrsF4EVSzNJUUvJhWcurpzpY?cluster=devnet)
+- **A placed bet:** [tx 2gRWYHki…](https://explorer.solana.com/tx/2gRWYHkiP6oLJyrWmHL5paAsfyN64TEFbrugobbV45aVnwQFWYscSioap2HFDvB2o57qfDPrgaVfeFmbqFmv6gGN?cluster=devnet)
+- **Keeper pushing live odds:** [oracle 36wcpebT…](https://explorer.solana.com/address/36wcpebT2ZBheWbgeaF9dgRWW8Q21vqq2T3dxks3xAjr?cluster=devnet)
+- 🎥 **Demo video:** https://youtu.be/qiGHmjXSoRc
+
 ## The problem
 
 - **Bettors:** want to bet on a Tuesday-night match? Prediction markets often have nobody on the other side.
