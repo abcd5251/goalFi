@@ -17,6 +17,8 @@ interface Env {
 
 const BACKEND_PREFIXES = ["/matches/api/v1/", "/vault/v6/risk-engine/"];
 const MAX_RPC_BODY = 256 * 1024;
+/** Used when SOLANA_RPC_UPSTREAM is unset or answers 429 / 5xx (e.g. its daily request quota is used up). */
+const PUBLIC_DEVNET_RPC = "https://api.devnet.solana.com";
 
 async function proxyBackend(req: Request, url: URL, env: Env): Promise<Response> {
   const target = new URL(url.pathname + url.search, env.GOALFI_BACKEND);
@@ -33,8 +35,7 @@ async function proxyBackend(req: Request, url: URL, env: Env): Promise<Response>
 }
 
 async function proxyRpc(req: Request, env: Env): Promise<Response> {
-  const upstream = env.SOLANA_RPC_UPSTREAM;
-  if (!upstream) return new Response("rpc upstream not configured", { status: 503 });
+  const upstream = env.SOLANA_RPC_UPSTREAM || PUBLIC_DEVNET_RPC;
 
   // Subscriptions (signature confirmations): hand the upgrade straight to the upstream.
   if (req.headers.get("upgrade")?.toLowerCase() === "websocket") {
@@ -44,11 +45,11 @@ async function proxyRpc(req: Request, env: Env): Promise<Response> {
 
   const body = await req.arrayBuffer();
   if (body.byteLength > MAX_RPC_BODY) return new Response("body too large", { status: 413 });
-  const res = await fetch(upstream, {
-    method: "POST",
-    headers: { "content-type": "application/json", accept: "application/json" },
-    body,
-  });
+  const post = (target: string) =>
+    fetch(target, { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body });
+  let res = await post(upstream).catch(() => null);
+  if (upstream !== PUBLIC_DEVNET_RPC && (!res || res.status === 429 || res.status >= 500)) res = await post(PUBLIC_DEVNET_RPC).catch(() => res);
+  if (!res) return new Response("rpc upstream unreachable", { status: 502 });
   // Never echo upstream headers (they can name the endpoint); keep only what the client needs.
   return new Response(res.body, {
     status: res.status,

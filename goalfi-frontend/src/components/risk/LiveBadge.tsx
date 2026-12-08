@@ -3,7 +3,7 @@ import type { Conn } from "@/hooks/useRiskBook";
 const COPY: Record<Conn, { dot: string; text: string }> = {
   connecting: { dot: "bg-risk-line", text: "connecting" },
   live: { dot: "bg-risk-profit", text: "live" },
-  polling: { dot: "bg-risk-live", text: "polling 3s" },
+  polling: { dot: "bg-risk-live", text: "polling 10s" },
   offline: { dot: "bg-risk-loss", text: "offline" },
 };
 

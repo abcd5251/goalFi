@@ -23,8 +23,12 @@ export const RPC_URL = (import.meta.env.VITE_SOLANA_RPC_URL as string | undefine
 // Same rule as wallet.ts: localnet's websocket listens one port above the RPC.
 const WS_URL = RPC_URL.replace(/^http/, "ws").replace(":8899", ":8900");
 
-const POLL_MS = 3_000;
-const SAFETY_POLL_MS = 20_000;
+// Each read is 4 RPC calls, two of them getProgramAccounts, and every open tab runs its own loop, so the
+// cadence is what spends the RPC quota. Hidden tabs do not read at all.
+const POLL_MS = 10_000;
+const SAFETY_POLL_MS = 60_000;
+/** Bursts of account notifications (a keeper cycle touches every market) collapse into one read. */
+const WS_DEBOUNCE_MS = 2_000;
 const MAX_BACKOFF_MS = 30_000;
 const CHANGE_TTL_MS = 2_600;
 
@@ -48,7 +52,7 @@ export interface RiskBook {
 /**
  * Live view of the on-chain risk book. Account changes arrive over a websocket
  * (`programNotifications`) and trigger a debounced re-read; if the socket is not up we poll every
- * 3 s. While the node is unreachable we back off exponentially instead of hammering it.
+ * 10 s. Hidden tabs skip reads and catch up when shown. While the node is unreachable we back off exponentially instead of hammering it.
  */
 export function useRiskBook(): RiskBook {
   const [vault, setVault] = useState<VaultState | null>(null);
@@ -71,6 +75,8 @@ export function useRiskBook(): RiskBook {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const alive = useRef(true);
   const runRef = useRef<() => Promise<void>>(async () => {});
+  /** A read was skipped because the tab was hidden: read once it is visible again. */
+  const hiddenSkip = useRef(false);
 
   const schedule = useCallback(() => {
     if (!alive.current) return;
@@ -87,6 +93,10 @@ export function useRiskBook(): RiskBook {
 
   const run = useCallback(async () => {
     if (inFlight.current) return;
+    if (typeof document !== "undefined" && document.hidden) {
+      hiddenSkip.current = true;
+      return;
+    }
     inFlight.current = true;
     try {
       const [v, ms, bs, s] = await Promise.all([
@@ -178,7 +188,7 @@ export function useRiskBook(): RiskBook {
         for await (const n of stream) {
           setSlot(Number(n.context.slot));
           if (debounce) clearTimeout(debounce);
-          debounce = setTimeout(() => void runRef.current(), 120);
+          debounce = setTimeout(() => void runRef.current(), WS_DEBOUNCE_MS);
         }
       } catch {
         /* handled below */
@@ -190,10 +200,18 @@ export function useRiskBook(): RiskBook {
       retry = setTimeout(() => void connect(), Math.min(MAX_BACKOFF_MS, 3_000 * 2 ** wsFailures));
     };
 
+    const onVisible = () => {
+      if (document.hidden || !hiddenSkip.current) return;
+      hiddenSkip.current = false;
+      void runRef.current();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+
     void run();
     void connect();
     return () => {
       alive.current = false;
+      document.removeEventListener("visibilitychange", onVisible);
       ac.abort();
       if (timer.current) clearTimeout(timer.current);
       if (debounce) clearTimeout(debounce);
